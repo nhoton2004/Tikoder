@@ -1926,48 +1926,43 @@ async function printBill(item, order, userId, receiptContext = {}) {
         printer.clear();
         printer.alignCenter();
         printer.setTextNormal();
-        if (shopName) {
-            printer.bold(true);
-            printer.println(removeVietnameseTones(shopName));
-        }
+        const title = shopName ? `${removeVietnameseTones(shopName)} - PHIEU DON HANG` : "PHIEU DON HANG";
         printer.bold(true);
-        printer.println("PHIEU DON HANG");
+        wrapThermalText(title).forEach(line => printer.println(line));
         printer.bold(false);
         if (receiptContext.sessionName) {
             wrapThermalText(`Phien: ${receiptContext.sessionName}`).forEach(line => printer.println(line));
         }
-        printer.println("------------------------------------------------");
 
         printer.alignLeft();
-        printer.println("KHACH HANG");
-        printer.setTextDoubleHeight();
         printer.bold(true);
-        wrapThermalText(displayName).forEach(line => printer.println(line));
-        printer.setTextNormal();
+        wrapThermalText(`KHACH HANG: ${displayName}`).forEach(line => printer.println(line));
         printer.bold(false);
         wrapThermalText(`@${customerStore.normalizeTikTokUsername(order.username)}`).forEach(line => printer.println(line));
         printer.println("------------------------------------------------");
-        thermalItemLines(item.text, item.price).forEach(line => printer.println(line));
+        const money = formatThermalMoney(item.price);
+        const moneyColumns = money.length * 2;
+        const labelLines = wrapThermalText(item.text, Math.max(8, 48 - moneyColumns - 2));
+        labelLines.forEach((line, index) => {
+            if (index === labelLines.length - 1) {
+                printer.print(`${line}${' '.repeat(Math.max(2, 48 - line.length - moneyColumns))}`);
+                printer.bold(true);
+                printer.setTextDoubleHeight();
+                printer.setTextDoubleWidth();
+                printer.println(money);
+                printer.setTextNormal();
+                printer.bold(false);
+            } else {
+                printer.println(line);
+            }
+        });
         const itemTime = formatThermalItemTime(item);
         if (itemTime) {
             wrapThermalText(itemTime).forEach(line => printer.println(line));
         }
         printer.println("------------------------------------------------");
-        printer.alignCenter();
-        printer.setTextDoubleHeight();
-        printer.setTextDoubleWidth();
-        printer.bold(true);
-        printer.println("TONG TIEN");
-        printer.println(formatThermalMoney(item.price));
-        printer.setTextNormal();
-        printer.bold(false);
-        printer.println("================================================");
-        printer.alignCenter();
-        printer.println(removeVietnameseTones("Cảm ơn bạn đã ủng hộ shop!"));
-        printer.println(removeVietnameseTones("Hẹn gặp bạn ở live sau."));
-        printer.println(removeVietnameseTones("Vui lòng đối chiếu thông tin đơn."));
         
-        printer.cut();
+        printer.cut({ verticalTabAmount: 1 });
 
         await printer.execute();
         console.log(">>> Đã nhả bill thành công!");
@@ -2003,8 +1998,6 @@ async function printDetailedBill(order, userId, receiptContext = {}) {
         printer.println("------------------------------------------------");
 
         printer.alignLeft();
-        printer.println("KHACH HANG");
-        printer.setTextDoubleHeight();
         printer.bold(true);
         wrapThermalText(displayName).forEach(line => printer.println(line));
         
@@ -2027,10 +2020,10 @@ async function printDetailedBill(order, userId, receiptContext = {}) {
         printer.println("------------------------------------------------");
 
         printer.alignCenter();
-        printer.setTextDoubleHeight();
-        printer.setTextDoubleWidth();
         printer.bold(true);
         printer.println("TONG TIEN");
+        printer.setTextDoubleHeight();
+        printer.setTextDoubleWidth();
         printer.println(formatThermalMoney(total));
         
         printer.setTextNormal();
@@ -2039,9 +2032,8 @@ async function printDetailedBill(order, userId, receiptContext = {}) {
         printer.alignCenter();
         printer.println(removeVietnameseTones("Cảm ơn bạn đã ủng hộ shop!"));
         printer.println(removeVietnameseTones("Hẹn gặp bạn ở live sau."));
-        printer.println(removeVietnameseTones("Vui lòng đối chiếu thông tin đơn."));
         
-        printer.cut();
+        printer.cut({ verticalTabAmount: 1 });
 
         await printer.execute();
         console.log(">>> Đã nhả bill chi tiết thành công!");

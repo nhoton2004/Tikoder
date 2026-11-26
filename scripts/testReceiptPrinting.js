@@ -22,10 +22,25 @@ function thermalReceiptFixture(shopName = '') {
     const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
     const receiptSource = source.slice(source.indexOf('function removeVietnameseTones('), source.indexOf('function parsePrice('));
     const lines = [];
+    const events = [];
+    let pending = '';
+    const state = { bold: false, doubleHeight: false, doubleWidth: false };
+    const style = name => events.push({ type: 'style', name });
     const printer = {
-        clear() {}, alignCenter() {}, alignLeft() {}, alignRight() {},
-        setTextNormal() {}, setTextDoubleHeight() {}, setTextDoubleWidth() {}, setTextQuadArea() {},
-        bold() {}, println(value = '') { lines.push(String(value)); }, cut() {}, async execute() {}
+        clear() { style('clear'); }, alignCenter() { style('alignCenter'); }, alignLeft() { style('alignLeft'); }, alignRight() { style('alignRight'); },
+        setTextNormal() { state.doubleHeight = false; state.doubleWidth = false; style('setTextNormal'); },
+        setTextDoubleHeight() { state.doubleHeight = true; style('setTextDoubleHeight'); },
+        setTextDoubleWidth() { state.doubleWidth = true; style('setTextDoubleWidth'); },
+        setTextQuadArea() { style('setTextQuadArea'); },
+        bold(value = true) { state.bold = value !== false; style(`bold:${state.bold}`); },
+        print(value = '') { pending += String(value); },
+        println(value = '') {
+            const text = pending + String(value);
+            pending = '';
+            lines.push(text);
+            events.push({ type: 'line', text, bold: state.bold, doubleHeight: state.doubleHeight, doubleWidth: state.doubleWidth });
+        },
+        cut(options = {}) { events.push({ type: 'style', name: 'cut', verticalTabAmount: options.verticalTabAmount === undefined ? 2 : options.verticalTabAmount }); }, async execute() {}
     };
     const context = {
         Intl, Date, printer, shopName,
@@ -37,7 +52,7 @@ function thermalReceiptFixture(shopName = '') {
     };
     vm.createContext(context);
     vm.runInContext(receiptSource, context);
-    return { printDetailedBill: context.printDetailedBill, lines };
+    return { printDetailedBill: context.printDetailedBill, printBill: context.printBill, lines, events };
 }
 
 test('browser receipt escapes fixture data, separates customer identity and totals selected rows', () => {
@@ -93,7 +108,7 @@ test('print CSS removes dashboard layout only in print scope and keeps receipt i
 });
 
 test('ESC/POS detailed receipt is mocked, uses computed item total and contains no payment claim', async () => {
-    const { printDetailedBill, lines } = thermalReceiptFixture('SHOP THẬT');
+    const { printDetailedBill, lines, events } = thermalReceiptFixture('SHOP THẬT');
     await printDetailedBill({
         nickname: 'Tên khách hàng rất dài để kiểm tra xuống dòng an toàn trên giấy nhiệt tám mươi',
         username: 'MinMin190486',
@@ -116,5 +131,53 @@ test('ESC/POS detailed receipt is mocked, uses computed item total and contains 
     assert.match(output, /Cam on ban da ung ho shop!/);
     assert.match(output, /Hen gap ban o live sau\./);
     assert.equal(lines.filter(line => line.includes('@minmin190486')).length, 1);
+    assert.ok(lines.every(line => line.length <= 48), 'thermal-printer lines must stay within width: 48');
+
+    const detailedAmount = events.find(event => event.type === 'line' && event.text.includes('1.234.587.890 D'));
+    assert.ok(detailedAmount, 'detailed total is printed');
+    assert.equal(detailedAmount.doubleHeight, true);
+    assert.equal(detailedAmount.doubleWidth, true);
+
+    const detailedCut = events.find(event => event.type === 'style' && event.name === 'cut');
+    assert.ok(detailedCut, 'detailed bill is cut');
+    assert.equal(detailedCut.verticalTabAmount, 1);
+});
+
+test('ESC/POS single-item receipt follows compact layout with bold amount', async () => {
+    const { printBill, lines, events } = thermalReceiptFixture('SHOP THẬT');
+    await printBill(
+        { text: 'Ao thun trang', price: 150000, time: '01:05:12 27/11/2026' },
+        { nickname: 'MinMin', username: '@minmin190486' },
+        'fixture',
+        { sessionName: 'Live toi 27/11' }
+    );
+
+    const output = lines.join('\n');
+    assert.match(output, /SHOP THAT - PHIEU DON HANG/);
+    assert.match(output, /KHACH HANG: MinMin/);
+    assert.match(output, /Ao thun trang {2,}150\.000 D/);
+    assert.doesNotMatch(output, /TONG TIEN|Cam on ban|Hen gap ban/);
+    assert.equal(lines.filter(line => line.includes('@minmin190486')).length, 1);
+    assert.equal(lines.length, 8);
+    assert.equal(lines.filter(line => line.startsWith('---')).length, 2);
+
+    const cutEvent = events.find(event => event.type === 'style' && event.name === 'cut');
+    assert.ok(cutEvent, 'bill is cut');
+    assert.equal(cutEvent.verticalTabAmount, 1);
+
+    const nameEvent = events.find(event => event.type === 'line' && event.text.includes('KHACH HANG:'));
+    assert.ok(nameEvent, 'customer line is printed');
+    assert.equal(nameEvent.bold, true);
+    assert.equal(nameEvent.doubleHeight, false);
+
+    const amountEvent = events.find(event => event.type === 'line' && event.text.includes('150.000'));
+    assert.ok(amountEvent, 'amount is printed');
+    assert.equal(amountEvent.bold, true);
+    assert.equal(amountEvent.doubleHeight, true);
+    assert.equal(amountEvent.doubleWidth, true);
+    assert.ok(amountEvent.text.indexOf('150.000') + '150.000 D'.length * 2 <= 48, 'doubled amount must stay within 48 columns');
+
+    assert.equal(events.filter(event => event.type === 'style' && event.name === 'setTextDoubleWidth').length, 1);
+    assert.equal(events.filter(event => event.type === 'style' && event.name === 'setTextDoubleHeight').length, 1);
     assert.ok(lines.every(line => line.length <= 48), 'thermal-printer lines must stay within width: 48');
 });
