@@ -4744,16 +4744,32 @@
             }, 5000);
         }
 
-        let selectedSessionIds = new Set();
+        let liveSelection = new Map(); // sessionId -> { whole, dates:Set, runs:Map<runId,{whole,dates:Set}> }
+        let liveGroupsCache = [];
+        let collapsedLiveGroups = new Set();
+        let liveSessionsCache = [];
+        let liveSessionsSearch = '';
+        let expandedLiveSessions = new Set();
+        let expandedLiveRuns = new Set();
         let lastMergeData = null;
-        let lastMergeSourceIds = [];
+        let lastMergePayload = { selections: [], sessionIds: [] };
         let lastExportSessionIds = [];
 
         // Preserve callers of the legacy save action; ending updates the same history.
         window.saveCurrentSession = requestEndLive;
 
+        function resetLiveSelection() {
+            liveSelection = new Map();
+            expandedLiveSessions = new Set();
+            expandedLiveRuns = new Set();
+            collapsedLiveGroups = new Set();
+            liveSessionsSearch = '';
+            const search = document.getElementById('live-sessions-search');
+            if (search) search.value = '';
+        }
+
         window.showLiveSessions = async () => {
-            selectedSessionIds.clear();
+            resetLiveSelection();
             document.getElementById('live-sessions-list').innerHTML = '<p class="text-center text-gray-400 py-10">Loading...</p>';
             document.getElementById('btn-merge').classList.add('hidden');
             document.getElementById('btn-export-selected').classList.add('hidden');
@@ -4771,6 +4787,7 @@
                 const data = await res.json();
                 const sessions = Array.isArray(data.sessions) ? data.sessions : [];
                 if (sessions.length === 0) {
+                    liveSessionsCache = [];
                     document.getElementById('live-sessions-list').innerHTML = `<p class="text-center text-gray-400 py-10">Chưa có phiên live nào.</p>`;
                 } else {
                     renderLiveSessionsList(sessions);
@@ -4782,31 +4799,223 @@
 
         window.closeLiveSessions = () => document.getElementById('live-sessions-modal').classList.add('hidden');
 
+        function isWholeSessionSelected(sessionId) {
+            const sel = liveSelection.get(sessionId);
+            return Boolean(sel && sel.whole);
+        }
+
+        function isSessionDateSelected(sessionId, date) {
+            const sel = liveSelection.get(sessionId);
+            return Boolean(sel && !sel.whole && sel.dates.has(date));
+        }
+
+        function selectionEntry(sessionId) {
+            return liveSelection.get(sessionId) || { whole: false, dates: new Set(), runs: new Map() };
+        }
+
+        function saveSelection(sessionId, sel) {
+            if (sel.whole || sel.dates.size > 0 || sel.runs.size > 0) liveSelection.set(sessionId, sel);
+            else liveSelection.delete(sessionId);
+        }
+
+        function isSessionRunSelected(sessionId, runId) {
+            const sel = liveSelection.get(sessionId);
+            const run = sel && !sel.whole ? sel.runs.get(runId) : null;
+            return Boolean(run && run.whole);
+        }
+
+        function isRunDateSelected(sessionId, runId, date) {
+            const sel = liveSelection.get(sessionId);
+            const run = sel && !sel.whole ? sel.runs.get(runId) : null;
+            return Boolean(run && run.dates.has(date));
+        }
+
+        function isRunExpanded(sessionId, runId) {
+            return expandedLiveRuns.has(`${sessionId}|${runId}`);
+        }
+
+        function selectionUnitCount() {
+            let count = 0;
+            liveSelection.forEach(sel => {
+                if (sel.whole) { count += 1; return; }
+                if (sel.runs.size > 0) {
+                    sel.runs.forEach(run => { count += run.whole ? 1 : run.dates.size; });
+                    return;
+                }
+                count += sel.dates.size;
+            });
+            return count;
+        }
+
         function updateMergeBtn() {
             const btn = document.getElementById('btn-merge');
             const exportBtn = document.getElementById('btn-export-selected');
             const count = document.getElementById('merge-count');
-            if (selectedSessionIds.size > 0) {
+            const units = selectionUnitCount();
+            if (units > 0) {
                 btn.classList.remove('hidden');
                 exportBtn.classList.remove('hidden');
-                count.textContent = selectedSessionIds.size;
+                count.textContent = units;
             } else {
                 btn.classList.add('hidden');
                 exportBtn.classList.add('hidden');
+                count.textContent = '0';
             }
         }
 
-        window.toggleSessionSelect = (sessionId) => {
-            if (selectedSessionIds.has(sessionId)) selectedSessionIds.delete(sessionId);
-            else selectedSessionIds.add(sessionId);
-            const cb = document.getElementById('cb-' + sessionId);
-            if (cb) cb.checked = selectedSessionIds.has(sessionId);
+        function buildSelectionPayload() {
+            const selections = [];
+            const sessionIds = [];
+            liveSelection.forEach((sel, sessionId) => {
+                if (sel.whole) {
+                    selections.push({ sessionId, dates: [], runs: [] });
+                    sessionIds.push(sessionId);
+                    return;
+                }
+                const runs = [...sel.runs.entries()].map(([id, run]) => ({
+                    id,
+                    dates: run.whole ? [] : [...run.dates].sort()
+                }));
+                const dates = [...sel.dates].sort();
+                if (runs.length > 0 || dates.length > 0) selections.push({ sessionId, dates, runs });
+            });
+            return { selections, sessionIds };
+        }
+
+        window.toggleWholeSession = (sessionId) => {
+            const current = liveSelection.get(sessionId);
+            if (current && current.whole) liveSelection.delete(sessionId);
+            else liveSelection.set(sessionId, { whole: true, dates: new Set(), runs: new Map() });
+            renderLiveSessionsList(liveSessionsCache);
             updateMergeBtn();
         };
 
+        // Tích cả đợt live: chọn toàn bộ cả phiên của mọi phiên con trong nhóm.
+        window.toggleLiveGroup = (groupIndex) => {
+            const ids = liveGroupsCache[groupIndex] || [];
+            const allWhole = ids.length > 0 && ids.every(id => isWholeSessionSelected(id));
+            ids.forEach(id => {
+                if (allWhole) liveSelection.delete(id);
+                else liveSelection.set(id, { whole: true, dates: new Set(), runs: new Map() });
+            });
+            renderLiveSessionsList(liveSessionsCache);
+            updateMergeBtn();
+        };
+
+        window.toggleLiveGroupExpand = (groupKey) => {
+            if (collapsedLiveGroups.has(groupKey)) collapsedLiveGroups.delete(groupKey);
+            else collapsedLiveGroups.add(groupKey);
+            renderLiveSessionsList(liveSessionsCache);
+        };
+
+        window.toggleSessionDate = (sessionId, date) => {
+            const sel = selectionEntry(sessionId);
+            if (sel.whole) { sel.whole = false; sel.dates = new Set(); sel.runs = new Map(); }
+            if (sel.dates.has(date)) sel.dates.delete(date);
+            else sel.dates.add(date);
+            saveSelection(sessionId, sel);
+            renderLiveSessionsList(liveSessionsCache);
+            updateMergeBtn();
+        };
+
+        window.toggleSessionRun = (sessionId, runId) => {
+            const sel = selectionEntry(sessionId);
+            if (sel.whole) { sel.whole = false; sel.dates = new Set(); sel.runs = new Map(); }
+            const run = sel.runs.get(runId);
+            if (run && run.whole) sel.runs.delete(runId);
+            else sel.runs.set(runId, { whole: true, dates: new Set() });
+            saveSelection(sessionId, sel);
+            renderLiveSessionsList(liveSessionsCache);
+            updateMergeBtn();
+        };
+
+        window.toggleSessionRunDate = (sessionId, runId, date) => {
+            const sel = selectionEntry(sessionId);
+            if (sel.whole) { sel.whole = false; sel.dates = new Set(); sel.runs = new Map(); }
+            const run = sel.runs.get(runId) || { whole: false, dates: new Set() };
+            run.whole = false;
+            if (run.dates.has(date)) run.dates.delete(date);
+            else run.dates.add(date);
+            if (run.dates.size) sel.runs.set(runId, run);
+            else sel.runs.delete(runId);
+            saveSelection(sessionId, sel);
+            renderLiveSessionsList(liveSessionsCache);
+            updateMergeBtn();
+        };
+
+        window.toggleLiveRunExpand = (sessionId, runId) => {
+            const key = `${sessionId}|${runId}`;
+            if (expandedLiveRuns.has(key)) expandedLiveRuns.delete(key);
+            else expandedLiveRuns.add(key);
+            renderLiveSessionsList(liveSessionsCache);
+        };
+
+        window.toggleLiveSessionExpand = (sessionId) => {
+            if (expandedLiveSessions.has(sessionId)) expandedLiveSessions.delete(sessionId);
+            else expandedLiveSessions.add(sessionId);
+            renderLiveSessionsList(liveSessionsCache);
+        };
+
+        window.filterLiveSessions = (value) => {
+            liveSessionsSearch = String(value || '').trim().toLowerCase();
+            renderLiveSessionsList(liveSessionsCache);
+        };
+
+        function renderDayRow(sessionId, day, checked, disabled, runId) {
+            const safeSessionId = escapeJsString(sessionId);
+            const safeDate = escapeJsString(day.date);
+            const onchange = runId
+                ? `toggleSessionRunDate('${safeSessionId}', '${escapeJsString(runId)}', '${safeDate}')`
+                : `toggleSessionDate('${safeSessionId}', '${safeDate}')`;
+            return `
+                        <label class="flex items-center gap-2 text-xs cursor-pointer py-0.5 ${disabled ? 'opacity-60' : ''}">
+                            <input type="checkbox" class="accent-purple-600 w-3.5 h-3.5" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="${onchange}">
+                            <span class="font-bold text-slate-700">${escapeHtml(formatApiDate(day.date))}</span>
+                            <span class="text-gray-500">${Number(day.orders || 0)} đơn • ${escapeHtml(formatMoney(day.revenue || 0))}</span>
+                        </label>`;
+        }
+
+        function renderRunRow(session, run, index, disabled) {
+            const runId = String(run.id || `seg:${index}`);
+            const safeSessionId = escapeJsString(session.id);
+            const safeRunId = escapeJsString(runId);
+            const runDays = Array.isArray(run.days) ? run.days : [];
+            const runChecked = isWholeSessionSelected(session.id) || isSessionRunSelected(session.id, runId);
+            const expandedRun = isRunExpanded(session.id, runId);
+            const canPickDay = !disabled && runDays.length > 0;
+            const range = `${formatVnTimestamp(run.startedAt) || '?'} → ${run.endedAt ? formatVnTimestamp(run.endedAt) : 'chưa kết thúc'}`;
+            const toggle = runDays.length
+                ? `<button onclick="toggleLiveRunExpand('${safeSessionId}', '${safeRunId}')" class="text-gray-400 hover:text-purple-600 text-xs px-0.5" title="Mở/đóng các ngày của đợt">${expandedRun ? '▾' : '▸'}</button>`
+                : '<span class="w-3"></span>';
+            const dayRows = expandedRun && runDays.length
+                ? `<div class="ml-5 mt-0.5 space-y-0.5 border-l-2 border-purple-50 pl-2">${runDays.map(day =>
+                    renderDayRow(session.id, day, runChecked || isRunDateSelected(session.id, runId, day.date), runChecked ? true : !canPickDay, runId)
+                ).join('')}</div>`
+                : '';
+            return `
+                    <div class="${disabled ? 'opacity-60' : ''}">
+                        <div class="flex items-center gap-1.5 text-xs py-0.5">
+                            <label class="flex items-center gap-1.5 cursor-pointer min-w-0 flex-wrap">
+                                <input type="checkbox" class="accent-purple-600 w-3.5 h-3.5" ${runChecked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="toggleSessionRun('${safeSessionId}', '${safeRunId}')" title="Chọn cả đợt live">
+                                <span class="font-bold text-slate-700">Lượt live ${index + 1}</span>
+                                <span class="text-gray-500">${escapeHtml(range)}</span>
+                                <span class="text-gray-500">${Number(run.totalOrders || 0)} đơn • ${escapeHtml(formatMoney(run.totalRevenue || 0))}</span>
+                            </label>
+                            ${toggle}
+                        </div>
+                        ${dayRows}
+                    </div>`;
+        }
+
+        function renderRunRows(session, runs, disabled) {
+            return `<div class="mt-2 space-y-1 border-l-2 border-purple-100 pl-2">${runs.map((run, index) => renderRunRow(session, run, index, disabled)).join('')}</div>`;
+        }
+
         function renderLiveSessionsList(sessions) {
+            if (Array.isArray(sessions)) liveSessionsCache = sessions;
             const container = document.getElementById('live-sessions-list');
-            if (sessions.length === 0) {
+            const all = liveSessionsCache;
+            if (!all.length) {
                 container.innerHTML = `
                     <div class="text-center py-12 px-4">
                         <p class="text-base font-bold text-gray-700">${t('sessions.emptyTitle')}</p>
@@ -4815,27 +5024,141 @@
                 `;
                 return;
             }
-            container.innerHTML = sessions.map(s => {
+
+            const query = liveSessionsSearch;
+            const sessionsToShow = !query ? all : all.filter(s => {
+                const days = Array.isArray(s.days) ? s.days : (Array.isArray(s.dailySummary) ? s.dailySummary : []);
+                const haystack = [
+                    s.liveName, s.tiktokUsername, s.ownerUserId,
+                    ...days.map(day => day.date),
+                    ...days.map(day => formatApiDate(day.date)),
+                    s.startedAt ? formatVnTimestamp(s.startedAt) : ''
+                ].map(value => String(value || '').toLowerCase()).join(' ');
+                return haystack.includes(query);
+            });
+
+            if (sessionsToShow.length === 0) {
+                container.innerHTML = `<p class="text-center text-gray-400 py-10">Không có phiên khớp "${escapeHtml(query)}".</p>`;
+                return;
+            }
+
+            const groups = buildLiveGroups(sessionsToShow);
+            liveGroupsCache = groups.map(group => group.sessions.map(session => session.id));
+            container.innerHTML = groups.map((group, index) => renderLiveGroup(group, index, Boolean(query))).join('');
+        }
+
+        function liveGroupDateKey(value) {
+            const ts = Date.parse(String(value || ''));
+            if (!Number.isFinite(ts)) return '';
+            const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ts));
+            const byType = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+            return `${byType.year}-${byType.month}-${byType.day}`;
+        }
+
+        function liveGroupDuration(startedAt, endedAt) {
+            const start = Date.parse(String(startedAt || ''));
+            const end = Date.parse(String(endedAt || ''));
+            if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '';
+            const minutes = Math.round((end - start) / 60000);
+            return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+        }
+
+        // Gom các phiên cùng ngày (giờ VN) + cùng kênh (@username) thành một
+        // "đợt live" cấp cha; bên trong là các phiên con (giữ nguyên logic chọn
+        // phiên/đợt/ngày và gộp).
+        function buildLiveGroups(sessions) {
+            const groups = [];
+            const byKey = new Map();
+            sessions.forEach(session => {
+                const dateKey = liveGroupDateKey(session.startedAt || session.createdAt || session.lastStartedAt);
+                const username = String(session.tiktokUsername || '').toLowerCase();
+                const key = `${dateKey}|${username}`;
+                let group = byKey.get(key);
+                if (!group) {
+                    group = { key, dateKey, username, sessions: [] };
+                    byKey.set(key, group);
+                    groups.push(group);
+                }
+                group.sessions.push(session);
+            });
+            groups.forEach(group => group.sessions.sort((a, b) => (Date.parse(a.startedAt || a.createdAt || 0) || 0) - (Date.parse(b.startedAt || b.createdAt || 0) || 0)));
+            return groups;
+        }
+
+        function liveGroupClock(value) {
+            const ts = typeof value === 'number' ? value : Date.parse(String(value || ''));
+            if (!Number.isFinite(ts) || !ts) return '';
+            const parts = new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit',
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            }).formatToParts(new Date(ts));
+            const byType = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
+            return `${byType.day}/${byType.month} ${byType.hour}:${byType.minute}`;
+        }
+
+        function renderLiveGroup(group, index, forceExpand) {
+            const ids = group.sessions.map(session => session.id);
+            const canPickGroup = group.sessions.every(session => session.source === 'legacy_history' || session.endedAt);
+            const allWhole = ids.length > 0 && ids.every(id => isWholeSessionSelected(id));
+            const expanded = !collapsedLiveGroups.has(group.key);
+            const starts = group.sessions.map(session => Date.parse(session.startedAt || session.createdAt || 0) || 0).filter(Boolean);
+            const ends = group.sessions.map(session => Date.parse(session.endedAt || 0) || 0).filter(Boolean);
+            const firstStart = starts.length ? Math.min(...starts) : 0;
+            const lastEnd = ends.length ? Math.max(...ends) : 0;
+            const anyLive = group.sessions.some(session => session.source !== 'legacy_history' && !session.endedAt);
+            const totals = group.sessions.reduce((acc, session) => {
+                acc.orders += Number(session.summary?.totalOrders || 0);
+                acc.revenue += Number(session.summary?.totalRevenue || 0);
+                return acc;
+            }, { orders: 0, revenue: 0 });
+            const fmt = value => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : '?';
+            const range = firstStart ? `${fmt(firstStart)} → ${anyLive || !lastEnd ? 'đang live' : fmt(lastEnd)}` : '?';
+            const duration = !anyLive && lastEnd ? liveGroupDuration(firstStart, lastEnd) : '';
+            const children = expanded
+                ? `<div class="px-2 pb-2 pt-2 space-y-2">${group.sessions.map(session => renderLiveSessionCard(session, forceExpand)).join('')}</div>`
+                : '';
+            return `
+                <div class="border-2 border-purple-100 rounded-xl overflow-hidden bg-white">
+                    <div class="flex items-start gap-2 px-3 py-2 bg-purple-50/70">
+                        <input type="checkbox" class="mt-1 accent-purple-600 w-4 h-4 ${canPickGroup ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" ${allWhole ? 'checked' : ''} ${canPickGroup ? '' : 'disabled'} title="Chọn cả đợt live" onchange="toggleLiveGroup(${index})">
+                        <button onclick="toggleLiveGroupExpand('${escapeJsString(group.key)}')" class="mt-0.5 text-gray-400 hover:text-purple-600 text-sm px-0.5" title="Mở/đóng các phiên của đợt">${expanded ? '▾' : '▸'}</button>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span class="font-black text-purple-700 text-sm">Đợt live ${escapeHtml(liveGroupClock(firstStart))}${group.username ? ' — @' + escapeHtml(group.username) : ''} (${group.sessions.length} phiên)</span>
+                                <span class="text-[10px] text-gray-500">${escapeHtml(range)}${duration ? ' • ' + duration : ''}</span>
+                            </div>
+                            <div class="mt-1 flex flex-wrap gap-1 text-[10px]">
+                                <span class="rounded bg-white px-2 py-0.5 font-bold text-blue-600">${totals.orders} đơn</span>
+                                <span class="rounded bg-white px-2 py-0.5 font-bold text-red-600">${escapeHtml(formatMoney(totals.revenue))}</span>
+                            </div>
+                        </div>
+                    </div>
+                    ${children}
+                </div>`;
+        }
+
+        function renderLiveSessionCard(s, forceExpand) {
+                const isLegacy = s.source === 'legacy_history';
+                const isLive = !isLegacy && !s.endedAt;
+                const days = Array.isArray(s.days) ? s.days : (Array.isArray(s.dailySummary) ? s.dailySummary : []);
+                const runs = Array.isArray(s.runs) ? s.runs : [];
+                const hasRuns = !isLegacy && runs.length > 0;
+                const expanded = expandedLiveSessions.has(s.id) || Boolean(forceExpand);
+                const wholeChecked = isWholeSessionSelected(s.id);
+                const canPick = !isLive;
+                const canPickDay = !isLive && !isLegacy;
                 const date = `Bắt đầu: ${formatVnTimestamp(s.startedAt || s.createdAt)} | ${s.endedAt ? 'Kết thúc: ' + formatVnTimestamp(s.endedAt) : 'Chưa kết thúc'}${s.runCount > 1 ? ` | ${s.runCount} lượt Live (đơn hiện tại cộng dồn)` : ''}`;
                 const revenue = s.summary ? formatMoney(s.summary.totalRevenue) : '0đ';
                 const orders = s.summary ? s.summary.totalOrders : 0;
                 const qty = s.summary ? s.summary.totalQuantity : 0;
-                const dailySummary = Array.isArray(s.dailySummary) ? s.dailySummary : [];
-                const dailyBreakdown = dailySummary.length
-                    ? `<div class="mt-2 flex flex-wrap gap-1 text-[10px] text-slate-600">${dailySummary.map(day =>
-                        `<span class="rounded bg-amber-50 px-2 py-0.5 font-bold">${escapeHtml(formatApiDate(day.date))}: ${Number(day.orders || 0)} đơn • ${escapeHtml(formatMoney(day.revenue || 0))}</span>`
-                    ).join('')}</div>`
-                    : '';
-                const isLegacy = s.source === 'legacy_history';
+                const isMerged = s.type === 'merged_session';
                 const ownerDisplay = s.ownerUserId
                     ? (s.ownerUserId === currentUserUid
                         ? (currentLang === 'en' ? 'Mine' : 'Của tôi')
                         : s.ownerUserId)
                     : '';
                 const ownerLabel = s.ownerUserId
-                    ? (s.ownerUserId === currentUserUid
-                        ? ownerDisplay
-                        : `User: ${ownerDisplay}`)
+                    ? (s.ownerUserId === currentUserUid ? ownerDisplay : `User: ${ownerDisplay}`)
                     : '';
                 const ownerBadge = ownerLabel
                     ? `<span class="inline-block mt-1 max-w-[220px] truncate rounded bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500 align-middle" title="${escapeHtml(ownerLabel)}">${escapeHtml(ownerLabel)}</span>`
@@ -4846,6 +5169,7 @@
                 const safeSessionName = escapeJsString(s.liveName);
                 const safeFileName = escapeJsString(s.fileName || '');
                 const canOpenLegacy = isLegacy && (!s.ownerUserId || s.ownerUserId === currentUserUid || s.userId === 'shared-admin-legacy');
+                const viewBtn = isLegacy ? '' : `<button onclick="viewSessionDetail('${safeSessionId}')" class="text-purple-600 px-2 py-1 bg-purple-50 rounded text-xs font-bold">Xem</button>`;
                 const actionButtons = isLegacy
                     ? canOpenLegacy ? `
                         <button onclick="openLegacyHistorySession('${safeFileName}')" class="text-blue-600 px-2 py-1 bg-blue-50 rounded text-xs font-bold">${openLabel}</button>
@@ -4859,40 +5183,67 @@
                         <button onclick="loadSessionOrdersToCurrentView('${safeSessionId}')" class="text-white px-3 py-1 bg-red-500 rounded text-xs font-bold">Load đơn</button>
                         <button onclick="deleteSession('${safeSessionId}', '${safeSessionName}')" class="text-red-600 px-2 py-1 bg-red-50 rounded text-xs font-bold">XOA</button>
                     `;
+
+                let lockNote = '';
+                if (isLive) lockNote = '<p class="pl-0 mt-1 text-[10px] text-amber-600">Đang live — kết thúc phiên trước khi gộp.</p>';
+                else if (isLegacy) lockNote = '<p class="mt-1 text-[10px] text-slate-400">Lịch sử cũ: chỉ gộp cả phiên, không tách theo ngày.</p>';
+                const unknownNote = s.hasUnknownDate
+                    ? `<p class="pl-7 mt-1 text-[10px] text-amber-600">Có đơn không xác định được ngày; chỉ gộp được khi chọn ${hasRuns ? 'cả phiên hoặc cả đợt' : 'cả phiên'}.</p>`
+                    : '';
+
+                const toggleButton = (days.length || hasRuns)
+                    ? `<button onclick="toggleLiveSessionExpand('${safeSessionId}')" class="mt-1 text-gray-400 hover:text-purple-600 text-xs w-4" title="Mở/đóng chi tiết">${expanded ? '▾' : '▸'}</button>`
+                    : `<span class="w-4"></span>`;
+
+                const childRows = !expanded
+                    ? ''
+                    : hasRuns
+                        ? renderRunRows(s, runs, !canPickDay)
+                        : (days.length
+                            ? `<div class="mt-2 space-y-0.5 border-l-2 border-purple-100 pl-2">${days.map(day =>
+                                renderDayRow(s.id, day, wholeChecked || isSessionDateSelected(s.id, day.date), !canPickDay)
+                            ).join('')}</div>`
+                            : '');
+
                 return `
-                <div class="flex items-start gap-3 p-3 border rounded-lg hover:bg-purple-50 transition group">
-                    <input type="checkbox" id="cb-${escapeHtml(s.id)}" class="mt-1 accent-purple-600 w-4 h-4 cursor-pointer" onchange="toggleSessionSelect('${safeSessionId}')" ${selectedSessionIds.has(s.id) ? 'checked' : ''}>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="font-bold text-gray-800 text-sm flex items-center gap-1">
-                                    <span class="session-name-text">${escapeHtml(s.liveName)}</span>
-                                    ${!isLegacy ? `
-                                    <button onclick="renameSession('${safeSessionId}', this)" class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-purple-600 transition text-xs leading-none p-0.5" title="Đổi tên phiên">
-                                        ✏️
-                                    </button>
-                                    ` : ''}
-                                </p>
-                                <p class="text-[10px] text-gray-400">${date}${s.tiktokUsername ? ' • @' + escapeHtml(s.tiktokUsername) : ''}</p>
-                                <div class="mt-2 flex flex-wrap gap-1 text-[10px]">
-                                    <span class="rounded bg-slate-100 px-2 py-0.5 font-bold text-slate-600">User: ${escapeHtml(userLabel)}</span>
-                                    <span class="rounded bg-blue-50 px-2 py-0.5 font-bold text-blue-600">${orders} đơn</span>
-                                    <span class="rounded bg-red-50 px-2 py-0.5 font-bold text-red-600">Tổng: ${revenue}</span>
+                <div class="p-3 border rounded-lg hover:bg-purple-50 transition group">
+                    <div class="flex items-start gap-2">
+                        <input type="checkbox" class="mt-1 accent-purple-600 w-4 h-4 ${canPick ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" ${wholeChecked ? 'checked' : ''} ${canPick ? '' : 'disabled'} title="${isLive ? 'Phiên đang live, không thể gộp' : (isLegacy ? 'Gộp cả phiên lịch sử' : 'Chọn cả phiên')}" onchange="toggleWholeSession('${safeSessionId}')">
+                        ${toggleButton}
+                        <div class="flex-1 min-w-0">
+                            <div class="flex justify-between items-start">
+                                <div class="min-w-0">
+                                    <p class="font-bold text-gray-800 text-sm flex items-center gap-1">
+                                        <span class="session-name-text">${escapeHtml(s.liveName)}</span>
+                                        ${!isLegacy ? `
+                                        <button onclick="renameSession('${safeSessionId}', this)" class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-purple-600 transition text-xs leading-none p-0.5" title="Đổi tên phiên">
+                                            ✏️
+                                        </button>
+                                        ` : ''}
+                                    </p>
+                                    <p class="text-[10px] text-gray-400">${date}${s.tiktokUsername ? ' • @' + escapeHtml(s.tiktokUsername) : ''}</p>
+                                    <div class="mt-2 flex flex-wrap gap-1 text-[10px]">
+                                        <span class="rounded bg-slate-100 px-2 py-0.5 font-bold text-slate-600">User: ${escapeHtml(userLabel)}</span>
+                                        <span class="rounded bg-blue-50 px-2 py-0.5 font-bold text-blue-600">${orders} đơn</span>
+                                        <span class="rounded bg-red-50 px-2 py-0.5 font-bold text-red-600">Tổng: ${revenue}</span>
+                                        ${isMerged ? '<span class="rounded bg-indigo-50 px-2 py-0.5 font-bold text-indigo-600">Phiên gộp</span>' : ''}
+                                    </div>
+                                    ${ownerBadge}
+                                    ${lockNote}
+                                    ${childRows}
+                                    ${unknownNote}
                                 </div>
-                                 ${dailyBreakdown}
-                                ${ownerBadge}
-                            </div>
-                            <div class="text-right">
-                                <span class="text-xs font-bold text-red-500">${revenue}</span>
-                                <p class="text-[9px] text-gray-400">${orders} orders • ${qty} qty</p>
+                                <div class="text-right ml-2 shrink-0">
+                                    <span class="text-xs font-bold text-red-500">${revenue}</span>
+                                    <p class="text-[9px] text-gray-400">${orders} orders • ${qty} qty</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="flex flex-wrap justify-end gap-1 opacity-100 transition">
-                        ${actionButtons}
+                        <div class="flex flex-wrap justify-end gap-1 opacity-100 transition">
+                            ${viewBtn}${actionButtons}
+                        </div>
                     </div>
                 </div>`;
-            }).join('');
         }
 
         window.renameSession = async (sessionId, btnEl) => {
@@ -4968,7 +5319,7 @@
                 const res = await fetch('/api/live-sessions/' + encodeURIComponent(sessionId), { method: 'DELETE' });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) return alert('Error: ' + (data.error || 'Delete error'));
-                selectedSessionIds.delete(sessionId);
+                liveSelection.delete(sessionId);
                 showLiveSessions();
                 refreshOverviewData(false);
             } catch (e) { alert('Delete error: ' + e.message); }
@@ -4987,7 +5338,7 @@
                     productSummary: [],
                     customerSummary: []
                 };
-                lastMergeSourceIds = [];
+                lastMergePayload = { selections: [], sessionIds: [] };
                 lastExportSessionIds = [s.id];
                 renderMergeResults(lastMergeData, s.liveName);
                 document.getElementById('merge-modal').classList.remove('hidden');
@@ -4995,19 +5346,19 @@
         };
 
         window.mergeSelectedSessions = async () => {
-            if (selectedSessionIds.size === 0) return alert('No session selected');
+            const payload = buildSelectionPayload();
+            if (payload.selections.length === 0) return alert('No session selected');
             try {
-                const sourceIds = Array.from(selectedSessionIds);
                 const res = await fetch('/api/live-sessions/merge-summary', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sessionIds: sourceIds })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
-                if (data.error) return alert('Error: ' + data.error);
+                if (!res.ok || data.error) return alert('Error: ' + (data.error || 'Merge error'));
                 lastMergeData = data;
-                lastMergeSourceIds = sourceIds;
-                lastExportSessionIds = sourceIds;
+                lastMergePayload = payload;
+                lastExportSessionIds = payload.sessionIds;
                 renderMergeResults(data, `Merge ${data.summary.totalSessions} sessions`);
                 document.getElementById('merge-modal').classList.remove('hidden');
             } catch (e) { alert('Error: ' + e.message); }
@@ -5028,7 +5379,7 @@
             const loadBtn = document.getElementById('btn-load-merged');
             const saveStatus = document.getElementById('merge-save-status');
             
-            if (saveBtn) saveBtn.classList.toggle('hidden', lastMergeSourceIds.length === 0 || Boolean(data.savedSessionId));
+            if (saveBtn) saveBtn.classList.toggle('hidden', !lastMergePayload.selections.length || Boolean(data.savedSessionId));
             if (loadBtn) loadBtn.classList.toggle('hidden', !Boolean(data.savedSessionId));
             if (saveStatus) saveStatus.textContent = data.savedSessionId ? t('merge.saved') : '';
             
@@ -5078,14 +5429,14 @@
         }
 
         window.saveMergedSession = async () => {
-            if (!lastMergeData || lastMergeSourceIds.length === 0) {
+            if (!lastMergeData || !lastMergePayload || lastMergePayload.selections.length === 0) {
                 return alert(currentLang === 'en' ? 'No merged result to save.' : 'Chưa có kết quả gộp để lưu.');
             }
             try {
                 const res = await fetch('/api/live-sessions/merged', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sessionIds: lastMergeSourceIds })
+                    body: JSON.stringify(lastMergePayload)
                 });
                 const data = await res.json();
                 if (!res.ok || !data.success) return alert('Error: ' + (data.error || 'Save error'));
@@ -5098,9 +5449,7 @@
                 if (saveStatus) saveStatus.textContent = t('merge.saved');
 
                 // Clear selection and update merge button status
-                if (typeof selectedSessionIds !== 'undefined') {
-                    selectedSessionIds.clear();
-                }
+                liveSelection = new Map();
                 if (typeof updateMergeBtn === 'function') {
                     updateMergeBtn();
                 }
@@ -5163,13 +5512,13 @@
         }
 
         window.exportSelectedSessionsExcel = async () => {
-            if (selectedSessionIds.size === 0) return alert('Chưa chọn phiên live.');
+            const payload = buildSelectionPayload();
+            if (payload.selections.length === 0) return alert('Chưa chọn phiên live.');
             try {
-                const sourceIds = Array.from(selectedSessionIds);
                 const res = await fetch('/api/live-sessions/merge-summary', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ sessionIds: sourceIds })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (!res.ok || data.error) throw new Error(data.error || 'Không lấy được đơn từ phiên đã chọn');

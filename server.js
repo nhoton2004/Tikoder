@@ -13,6 +13,8 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
 const liveSessionStore = require('./utils/liveSessionStore');
+const liveSessionDateMerge = require('./utils/liveSessionDateMerge');
+const { normalizeMergeSelections } = liveSessionDateMerge;
 const customerStore = require('./utils/customerStore');
 const customerAuditor = require('./utils/customerAuditor');
 const quoteQueue = require('./utils/quoteQueue');
@@ -570,25 +572,32 @@ app.get('/api/live-sessions', requireApiAuth, (req, res) => {
         const userId = user.uid;
         const includeSharedLegacy = isAdminOrSuperAdmin(user);
         const sessions = readVisibleStoredLiveSessions(user);
-        const list = sessions.map(s => ({
-            id: s.id,
-            rawSessionId: s.rawSessionId || s.id,
-            source: s.source || (s.type === 'merged_session' ? 'merged_session' : 'live_session'),
-            type: s.type || 'live_session',
-            ownerUserId: s.ownerUserId || userId,
-            isAdminVisible: Boolean(s.isAdminVisible),
-            liveName: s.liveName,
-            tiktokUsername: s.tiktokUsername,
-            startedAt: s.startedAt,
-            endedAt: s.endedAt,
-            createdAt: s.createdAt,
-            summary: s.summary,
-            lastStartedAt: s.lastStartedAt,
-            runCount: s.segments?.length || 1,
-            // A session remains a single durable history even when it crosses
-            // midnight.  The breakdown makes those calendar days visible.
-            dailySummary: buildLiveSessionDailySummary(s)
-        }));
+        const list = sessions.map(s => {
+            const dayInfo = liveSessionDateMerge.buildSessionDays(s);
+            return {
+                id: s.id,
+                rawSessionId: s.rawSessionId || s.id,
+                source: s.source || (s.type === 'merged_session' ? 'merged_session' : 'live_session'),
+                type: s.type || 'live_session',
+                ownerUserId: s.ownerUserId || userId,
+                isAdminVisible: Boolean(s.isAdminVisible),
+                liveName: s.liveName,
+                tiktokUsername: s.tiktokUsername,
+                startedAt: s.startedAt,
+                endedAt: s.endedAt,
+                createdAt: s.createdAt,
+                summary: s.summary,
+                lastStartedAt: s.lastStartedAt,
+                runCount: s.segments?.length || 1,
+                // A session remains a single durable history even when it crosses
+                // midnight.  The breakdown makes those calendar days visible.
+                dailySummary: dayInfo.days,
+                days: dayInfo.days,
+                // Từng đợt live (segment) kèm giờ và tổng, để tách/gộp theo đợt.
+                runs: liveSessionDateMerge.buildSessionRuns(s),
+                hasUnknownDate: dayInfo.hasUnknownDate
+            };
+        });
         const legacyList = readLegacyHistorySessions(userId, {
             includeSharedLegacy,
             includeAllUserLegacy: isAdminOrSuperAdmin(user),
@@ -607,19 +616,245 @@ app.get('/api/live-sessions', requireApiAuth, (req, res) => {
     }
 });
 
+// ── Gộp phiên theo ngày ──────────────────────────────────────────────
+function mergeSelectionError(status, message) {
+    const error = new Error(message);
+    error.status = status;
+    return error;
+}
+
+// Bản ghi thuần để ghi lại vào store, bỏ các trường chỉ phục vụ hiển thị.
+function toStoredSession(visible) {
+    const copy = JSON.parse(JSON.stringify(visible));
+    copy.id = visible.rawSessionId || visible.id;
+    delete copy.rawSessionId;
+    delete copy.isAdminVisible;
+    if (copy.ownerUserId && !copy.userId) copy.userId = copy.ownerUserId;
+    delete copy.ownerUserId;
+    return copy;
+}
+
+// Dựng kế hoạch tách/gộp, không ghi gì. Ném lỗi có .status cho endpoint.
+function buildDateMergePlan(currentUser, selections, options = {}) {
+    const includeSharedLegacy = Boolean(options.includeSharedLegacy);
+    const includeAllUserLegacy = Boolean(options.includeAllUserLegacy);
+    const entries = selections.map(raw => {
+        const sessionId = typeof raw?.sessionId === 'string' ? raw.sessionId : '';
+        if (!sessionId) throw mergeSelectionError(400, 'Thiếu sessionId');
+        const rawDates = Array.isArray(raw.dates) ? raw.dates : [];
+        const dates = rawDates
+            .map(date => String(date || ''))
+            .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date));
+        if (rawDates.length > 0 && dates.length === 0) {
+            throw mergeSelectionError(400, 'Danh sách ngày không hợp lệ (định dạng YYYY-MM-DD)');
+        }
+        const rawRuns = Array.isArray(raw.runs) ? raw.runs : [];
+        const runs = rawRuns.map(run => {
+            const id = typeof run === 'string' ? run : String(run?.id || '');
+            const runRawDates = typeof run === 'string' ? [] : (Array.isArray(run.dates) ? run.dates : []);
+            const runDates = runRawDates
+                .map(date => String(date || ''))
+                .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date));
+            if (runRawDates.length > 0 && runDates.length === 0) {
+                throw mergeSelectionError(400, 'Danh sách ngày của đợt live không hợp lệ (định dạng YYYY-MM-DD)');
+            }
+            return { id, dates: runDates };
+        }).filter(run => run.id);
+
+        if (sessionId.startsWith('legacy:')) {
+            if (dates.length || runs.length) throw mergeSelectionError(400, 'Phiên lịch sử cũ chỉ gộp cả phiên, không tách theo ngày');
+            const legacy = getLegacyHistorySession(currentUser.uid, sessionId, { includeSharedLegacy, includeAllUserLegacy });
+            if (!legacy) throw mergeSelectionError(404, `Không tìm thấy phiên ${sessionId}`);
+            const taken = (legacy.orders || []).map(order => ({ ...order }));
+            return { sessionId, isLegacy: true, dates: [], runs: [], session: legacy, rawSessionId: sessionId, ownerUserId: '', taken, takenCount: taken.length, remainCount: 0, mutatedSession: null };
+        }
+
+        const visible = getVisibleStoredLiveSession(currentUser, sessionId);
+        if (!visible) throw mergeSelectionError(404, `Không tìm thấy phiên ${sessionId}`);
+        const rawSessionId = visible.rawSessionId || visible.id;
+        const ownerUserId = visible.ownerUserId || currentUser.uid;
+        if (!visible.endedAt) throw mergeSelectionError(409, 'Phiên đang live; hãy kết thúc phiên trước khi gộp');
+        const runtime = getLiveRuntime(ownerUserId);
+        if (runtime && (runtime.currentSessionId === rawSessionId || runtime.currentDbSessionId === rawSessionId || runtime.currentDbSessionId === visible.id)) {
+            throw mergeSelectionError(409, 'Phiên đang live trong trình duyệt; hãy kết thúc phiên trước khi gộp');
+        }
+
+        const stored = liveSessionStore.getLiveSessionById(ownerUserId, rawSessionId);
+        const base = stored ? JSON.parse(JSON.stringify(stored)) : toStoredSession(visible);
+
+        if (dates.length === 0 && runs.length === 0) {
+            const taken = liveSessionDateMerge.takeAllSessionOrders(base);
+            return { sessionId, isLegacy: false, dates: [], runs: [], session: visible, rawSessionId, ownerUserId, taken, takenCount: taken.length, remainCount: 0, mutatedSession: null };
+        }
+
+        if (runs.length > 0) {
+            const available = new Set(liveSessionDateMerge.buildSessionRuns(base).map(run => run.id));
+            if (available.size === 0) throw mergeSelectionError(400, 'Phiên này không có đợt live để tách');
+            const matched = runs.filter(run => available.has(run.id));
+            if (matched.length === 0) throw mergeSelectionError(400, 'Đợt live đã chọn không còn trong phiên');
+            const split = liveSessionDateMerge.splitSessionByRuns(base, matched);
+            return { sessionId, isLegacy: false, dates: [], runs: matched, session: visible, rawSessionId, ownerUserId, taken: split.taken, takenCount: split.takenCount, remainCount: split.remainCount, mutatedSession: split.takenCount > 0 ? base : null };
+        }
+
+        const split = liveSessionDateMerge.splitSessionByDates(base, dates);
+        return { sessionId, isLegacy: false, dates, runs: [], session: visible, rawSessionId, ownerUserId, taken: split.taken, takenCount: split.takenCount, remainCount: split.remainCount, mutatedSession: split.takenCount > 0 ? base : null };
+    });
+
+    const hasLegacy = entries.some(entry => entry.isLegacy);
+    const hasDateSplit = entries.some(entry => !entry.isLegacy && (entry.dates.length > 0 || entry.runs.length > 0));
+    if (hasLegacy && hasDateSplit) throw mergeSelectionError(400, 'Không trộn phiên lịch sử cũ với gộp tách theo ngày/đợt live');
+
+    const owners = [...new Set(entries.filter(entry => !entry.isLegacy).map(entry => entry.ownerUserId))];
+    if (owners.length > 1) throw mergeSelectionError(400, 'Không gộp được phiên của nhiều người dùng khác nhau trong một lần');
+
+    const mergedOrders = [];
+    const seen = new Set();
+    entries.forEach(entry => entry.taken.forEach(order => {
+        const key = order.id || `${entry.sessionId}_${order.customerUsername}_${order.productName}_${order.total}_${order.time}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        mergedOrders.push({ ...order, fromSession: entry.session.liveName });
+    }));
+
+    if (mergedOrders.length === 0) throw mergeSelectionError(400, 'Không có đơn nào để gộp với lựa chọn hiện tại');
+
+    return { entries, ownerUserId: owners[0] || currentUser.uid, hasLegacy, hasDateSplit, mergedOrders };
+}
+
+function assembleMergeResponse(plan, currentUser) {
+    const mergedOrders = plan.mergedOrders;
+    const summary = liveSessionStore.calculateSessionSummary(mergedOrders);
+    const productSummary = liveSessionStore.calculateProductSummary(mergedOrders);
+    const customerMap = {};
+    mergedOrders.forEach(order => {
+        const customerUsername = customerStore.normalizeTikTokUsername(order.customerUsername || order.tiktokUsername || '');
+        const customerName = normalizeOrderCustomerName(order.customerName || order.nickname || '', customerUsername);
+        const key = customerUsername || customerName || 'unknown';
+        if (!customerMap[key]) {
+            customerMap[key] = {
+                customerName,
+                customerUsername,
+                profilePictureUrl: order.profilePictureUrl,
+                orders: [],
+                total: 0
+            };
+        }
+        customerMap[key].orders.push(order);
+        customerMap[key].total += Number(order.total || order.price || 0);
+    });
+
+    return {
+        selectedSessions: plan.entries.map(entry => ({
+            id: entry.sessionId,
+            rawSessionId: entry.rawSessionId,
+            ownerUserId: entry.ownerUserId || currentUser.uid,
+            liveName: entry.session.liveName,
+            tiktokUsername: entry.session.tiktokUsername,
+            startedAt: entry.session.startedAt,
+            summary: entry.session.summary,
+            source: entry.isLegacy ? 'legacy_history' : (entry.session.source || 'live_session')
+        })),
+        summary: {
+            totalSessions: plan.entries.length,
+            ...summary
+        },
+        mergedOrders,
+        productSummary,
+        customerSummary: Object.values(customerMap).sort((a, b) => b.total - a.total)
+    };
+}
+
 // POST /api/live-sessions/merged — Lưu kết quả gộp thành 1 phiên mới
 app.post('/api/live-sessions/merged', requireApiAuth, async (req, res) => {
     try {
         const user = req.session.user;
-        const includeSharedLegacy = isAdminOrSuperAdmin(user);
-        const includeAllUserLegacy = isAdminOrSuperAdmin(user);
-        const { sessionIds } = req.body;
+        const options = {
+            includeSharedLegacy: isAdminOrSuperAdmin(user),
+            includeAllUserLegacy: isAdminOrSuperAdmin(user)
+        };
+        let normalized;
+        try {
+            normalized = normalizeMergeSelections(req.body);
+        } catch (error) {
+            return res.status(error.status || 500).json({ error: error.message });
+        }
+        const { selections, sessionIds } = normalized;
+
+        if (selections.length > 0) {
+            let plan;
+            try {
+                plan = buildDateMergePlan(user, selections, options);
+            } catch (error) {
+                return res.status(error.status || 500).json({ error: error.message });
+            }
+
+            let newSession;
+            try {
+                newSession = await liveSessionStore.serialize(plan.ownerUserId, async () => {
+                    // Đọc lại trong hàng đợi để tránh ghi đè commit vừa xảy ra.
+                    const freshPlan = buildDateMergePlan(user, selections, options);
+                    if (freshPlan.ownerUserId !== plan.ownerUserId) {
+                        throw mergeSelectionError(409, 'Dữ liệu phiên đã thay đổi; tải lại rồi thử lại');
+                    }
+                    const record = liveSessionStore.readRecord(freshPlan.ownerUserId);
+                    const sessions = JSON.parse(JSON.stringify(record.sessions || []));
+
+                    freshPlan.entries.forEach(entry => {
+                        if (entry.isLegacy || entry.takenCount === 0) return;
+                        const index = sessions.findIndex(session => session.id === entry.rawSessionId);
+                        if (index < 0) return;
+                        if (entry.remainCount === 0) {
+                            sessions.splice(index, 1);
+                        } else if (entry.mutatedSession) {
+                            const replacement = JSON.parse(JSON.stringify(entry.mutatedSession));
+                            replacement.id = entry.rawSessionId;
+                            sessions[index] = replacement;
+                        }
+                    });
+
+                    const now = new Date();
+                    const liveName = `Phiên gộp ${now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}`;
+                    const mergedSession = {
+                        id: liveSessionStore.generateSessionId(),
+                        userId: freshPlan.ownerUserId,
+                        type: 'merged_session',
+                        liveName,
+                        tiktokUsername: '',
+                        startedAt: now.toISOString(),
+                        endedAt: now.toISOString(),
+                        createdAt: now.toISOString(),
+                        lastActivityAt: now.toISOString(),
+                        sourceSessionIds: selections.map(selection => selection.sessionId),
+                        orders: freshPlan.mergedOrders,
+                        summary: liveSessionStore.calculateSessionSummary(freshPlan.mergedOrders)
+                    };
+                    sessions.unshift(mergedSession);
+
+                    await liveSessionStore.writeUserSessions(freshPlan.ownerUserId, sessions, { expectedRevision: record.revision });
+                    return mergedSession;
+                });
+            } catch (error) {
+                return res.status(error.status || 500).json({ error: error.message });
+            }
+
+            // Xoá file legacy sau khi store đã commit (không hoàn tác được).
+            plan.entries.filter(entry => entry.isLegacy && entry.takenCount > 0).forEach(entry => {
+                try {
+                    deleteLegacyHistorySession(user.uid, entry.sessionId, options);
+                } catch (error) {
+                    console.warn(`>>> [Merge Cleanup Warning] Lỗi khi xóa phiên legacy ${entry.sessionId}:`, error.message);
+                }
+            });
+
+            console.log(`>>> Đã lưu phiên gộp theo ngày "${newSession.liveName}" cho user ${plan.ownerUserId} (${newSession.summary.totalOrders} đơn).`);
+            return res.json({ success: true, session: newSession });
+        }
 
         if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length === 0) {
             return res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 phiên' });
         }
 
-        const result = mergeVisibleLiveSessionsWithLegacy(user, sessionIds, { includeSharedLegacy, includeAllUserLegacy });
+        const result = mergeVisibleLiveSessionsWithLegacy(user, sessionIds, options);
         if (!result) {
             return res.status(404).json({ error: 'Không tìm thấy phiên live nào' });
         }
@@ -641,7 +876,7 @@ app.post('/api/live-sessions/merged', requireApiAuth, async (req, res) => {
         for (const sid of sessionIds) {
             try {
                 if (String(sid || '').startsWith('legacy:')) {
-                    deleteLegacyHistorySession(user.uid, sid, { includeSharedLegacy, includeAllUserLegacy });
+                    deleteLegacyHistorySession(user.uid, sid, options);
                 } else {
                     deleteVisibleStoredLiveSession(user, sid);
                 }
@@ -873,15 +1108,33 @@ app.patch('/api/live-sessions/:sessionId/name', requireApiAuth, (req, res) => {
 app.post('/api/live-sessions/merge-summary', requireApiAuth, (req, res) => {
     try {
         const user = req.session.user;
-        const includeSharedLegacy = isAdminOrSuperAdmin(user);
-        const includeAllUserLegacy = isAdminOrSuperAdmin(user);
-        const { sessionIds } = req.body;
+        const options = {
+            includeSharedLegacy: isAdminOrSuperAdmin(user),
+            includeAllUserLegacy: isAdminOrSuperAdmin(user)
+        };
+        let normalized;
+        try {
+            normalized = normalizeMergeSelections(req.body);
+        } catch (error) {
+            return res.status(error.status || 500).json({ error: error.message });
+        }
+        const { selections, sessionIds } = normalized;
+
+        if (selections.length > 0) {
+            let plan;
+            try {
+                plan = buildDateMergePlan(user, selections, options);
+            } catch (error) {
+                return res.status(error.status || 500).json({ error: error.message });
+            }
+            return res.json(assembleMergeResponse(plan, user));
+        }
 
         if (!sessionIds || !Array.isArray(sessionIds) || sessionIds.length === 0) {
             return res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 phiên' });
         }
 
-        const result = mergeVisibleLiveSessionsWithLegacy(user, sessionIds, { includeSharedLegacy, includeAllUserLegacy });
+        const result = mergeVisibleLiveSessionsWithLegacy(user, sessionIds, options);
         if (!result) {
             return res.status(404).json({ error: 'Không tìm thấy phiên live nào' });
         }
@@ -2727,22 +2980,7 @@ function resolveOrderCapture({ createdAt, sessionStartedAt, sessionEndedAt }) {
 }
 
 function buildLiveSessionDailySummary(session) {
-    const daily = new Map();
-    (session?.orders || []).forEach(order => {
-        const capture = session.type === 'merged_session'
-            ? resolveOrderCapture({ createdAt: order.createdAt })
-            : resolveOrderCapture({
-                createdAt: order.createdAt,
-                sessionStartedAt: session.startedAt,
-                sessionEndedAt: session.endedAt
-            });
-        if (!capture.dateKnown) return;
-        const current = daily.get(capture.date) || { date: capture.date, orders: 0, revenue: 0 };
-        current.orders += 1;
-        current.revenue += Number(order.total || order.price || 0);
-        daily.set(capture.date, current);
-    });
-    return [...daily.values()].sort((a, b) => a.date.localeCompare(b.date));
+    return liveSessionDateMerge.buildSessionDays(session).days;
 }
 
 function currentLiveRows(currentUser) {
