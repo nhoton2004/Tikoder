@@ -15,7 +15,7 @@ services:
       ZALO_WEB_EXPERIMENTAL: "false"
       TRUST_PROXY: ""
     ports:
-      - "127.0.0.1:${APP_PORT:-3000}:3000"
+      - "${APP_BIND_ADDR:-127.0.0.1}:${APP_PORT:-3000}:3000"
     volumes:
       - type: bind
         source: ./data

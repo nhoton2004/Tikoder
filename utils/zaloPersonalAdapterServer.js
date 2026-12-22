@@ -1,6 +1,5 @@
 'use strict';
 const express = require('express');
-const { createAdapter } = require('./zaloPersonalAdapter');
 
 function createAdapterServer({ adapter, secret, host = '127.0.0.1', port = 3010, now = Date.now } = {}) {
     if (!adapter || typeof adapter.executeCommand !== 'function' || !secret) throw new Error('Adapter and command secret are required');

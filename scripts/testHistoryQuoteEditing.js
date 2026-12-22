@@ -113,8 +113,9 @@ test('history edits persist saved/merged/legacy with no Live or unrelated active
             assert.equal(quote.body.quote.total, 55000);
             assert.equal((await f.api('/api/quotes/' + quote.body.quote.id, 'DELETE', { version: 1 })).status, 200);
             assert.equal((await f.api('/api/quotes', 'POST', { username: 'buyer', source: { sessionId: id, revision: originalRevision } })).status, 409);
-            changed = await f.api(url + '/orders', 'PATCH', { action: 'add', username: 'newbuyer', text: 'Added', price: 1, revision: changed.body.revision });
+            changed = await f.api(url + '/orders', 'PATCH', { action: 'add', username: 'newbuyer', customerName: 'Tên Mới', text: 'Added', price: 1, revision: changed.body.revision });
             assert.equal(changed.body.orders.length, 2);
+            assert.equal(changed.body.orders.find(o => o.customerUsername === 'newbuyer').customerName, 'Tên Mới');
             changed = await f.api(url + '/orders', 'PATCH', { action: 'delete', username: 'buyer', itemId, revision: changed.body.revision });
             assert.equal(changed.body.orders.length, 1);
             changed = await f.api(url + '/orders', 'PATCH', { action: 'delete-customer', username: 'newbuyer', revision: changed.body.revision });

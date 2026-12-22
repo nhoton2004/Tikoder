@@ -207,34 +207,14 @@ function setupLiveHandler(io, ctx) {
         runtime.sockets.add(socket.id);
         socket.join(getUserRoom(userId));
 
-        // Auto-restore confirmed orders on reconnect (tablet -> laptop sync)
-        const isLiveActive = !!runtime.tiktokConnection || !!runtime.gracePeriodTimer;
-        if (isLiveActive) {
-            if (Object.keys(runtime.confirmedOrders || {}).length > 0) {
-                socket.emit('all-confirmed-orders', runtime.confirmedOrders);
-            } else if (runtime.currentBroadcasterId) {
-                // Thử load lại từ file của ĐÚNG session đang hoạt động (sau server crash/restart)
-                // KHÔNG tự load file theo ngày vì có thể trùng vào phiên khác
-                const sessionFile = runtime.sessionId
-                    ? ctx.getSessionFileName(userId, runtime.currentBroadcasterId, runtime.sessionId)
-                    : null;
-                if (sessionFile && fs.existsSync(sessionFile)) {
-                    runtime.confirmedOrders = sanitizeConfirmedOrders(JSON.parse(fs.readFileSync(sessionFile)));
-                    if (Object.keys(runtime.confirmedOrders).length > 0) {
-                        console.log(`>>> Auto-restored ${Object.keys(runtime.confirmedOrders).length} live orders after restart for user ${userId} (session ${runtime.sessionId})`);
-                        socket.emit('all-confirmed-orders', runtime.confirmedOrders);
-                    }
-                }
-            }
-        }
+        // Hydration on (re)connect belongs to server.js v2 (get-live-state / recoverRuntime).
+        // The v1 auto-restore here replayed stale session files and drifted segmentStartedAt.
 
         // Đồng bộ manual confirmed orders cho client vừa reconnect
         socket.emit('manual-all-confirmed-orders', {
             data: runtime.manualConfirmedOrders || {},
             sessionId: runtime.activeLoadedSessionId || null
         });
-
-        socket.emit('system-config', { printerInterface: ctx.printerInterface, tiktokSignApiKey: ctx.tiktokSignApiKey });
 
         // Các event do handler inline trong server.js đảm nhận (recovery flow + in hóa đơn)
         // không đăng ký lại ở đây để tránh chạy trùng.
@@ -243,20 +223,10 @@ function setupLiveHandler(io, ctx) {
 
         socket.on('disconnect', () => {
             runtime.sockets.delete(socket.id);
-            if (runtime.sockets.size === 0 && runtime.tiktokConnection) {
-                // Đặt Grace Period 2 phút trước khi ngắt TikTok Live
-                runtime.gracePeriodTimer = setTimeout(() => {
-                    if (runtime.sockets.size > 0) return; // User đã reconnect thành công
-                    console.log(`>>> Grace period expired for user ${userId}. Disconnecting TikTok Live.`);
-                    try { runtime.tiktokConnection.disconnect(); } catch (e) {}
-                    runtime.tiktokConnection = null;
-
-                    endLiveSession(userId, runtime, ctx, 'client_disconnected');
-                }, 2 * 60 * 1000); // 2 phút
-            }
+            // Refresh/reconnect must not terminate the live run (grace period removed in v2).
         });
 
-        socket.on('update-settings', (data) => {
+        on('update-settings', (data) => {
             if (data.printerInterface !== undefined) {
                 ctx.initPrinter(data.printerInterface);
             }
@@ -298,16 +268,15 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('get-chat-buffer', ({ broadcasterId } = {}) => {
+        on('get-chat-buffer', ({ broadcasterId } = {}) => {
             const id = customerStore.normalizeTikTokUsername(broadcasterId);
             if (!id) return socket.emit('chat-buffer', { broadcasterId: '', comments: [] });
             const comments = runtime.chatBufferByBroadcaster.get(id) || [];
             socket.emit('chat-buffer', { broadcasterId: id, comments });
         });
 
-        socket.on('stop-live', () => {
+        on('stop-live', () => {
             console.log(`>>> Stop live requested by user ${userId}`);
-            const oldBroadcasterId = runtime.currentBroadcasterId;
             if (runtime.tiktokConnection) {
                 try { runtime.tiktokConnection.disconnect(); } catch (e) {}
                 runtime.tiktokConnection = null;
@@ -528,7 +497,7 @@ function setupLiveHandler(io, ctx) {
             });
         }); // end socket.on('start-live')
 
-        socket.on('confirm-item', (data) => {
+        on('confirm-item', (data) => {
             const username = customerStore.normalizeTikTokUsername(data.uniqueId || data.username || '');
             if (!username) return;
             const nickname = cleanDisplayText(data.nickname || data.displayName || '') || displayFallbackFromUsername(username) || username;
@@ -594,7 +563,7 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('replace-confirmed-orders', (payload = {}) => {
+        on('replace-confirmed-orders', (payload = {}) => {
             const isManual = !!payload.isManual;
             const target = isManual ? 'manualConfirmedOrders' : 'confirmedOrders';
 
@@ -617,7 +586,7 @@ function setupLiveHandler(io, ctx) {
 
         // Load CHÍNH XÁC một session từ lịch sử (DB hoặc legacy file) vào live runtime.
         // Atomic flow: load → gán runtime → emit toàn bộ state → client replace (không merge).
-        socket.on('load-session-orders', (payload) => {
+        on('load-session-orders', (payload) => {
             const requestedSessionId = String(payload?.sessionId || '');
             if (!requestedSessionId) return;
 
@@ -709,7 +678,7 @@ function setupLiveHandler(io, ctx) {
             }));
         });
 
-        socket.on('delete-customer', (payload) => {
+        on('delete-customer', (payload) => {
             const username = typeof payload === 'string' ? payload : (payload?.username || '');
             const isManual = typeof payload === 'object' ? !!payload.isManual : false;
             const normalizedUsername = customerStore.normalizeTikTokUsername(username);
@@ -728,7 +697,7 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('delete-item', (payload) => {
+        on('delete-item', (payload) => {
             const username = payload?.username || '';
             const itemId = payload?.itemId;
             const isManual = !!payload?.isManual;
@@ -754,7 +723,7 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('edit-item', (payload) => {
+        on('edit-item', (payload) => {
             const username = payload?.username || '';
             const itemId = payload?.itemId;
             const text = payload?.text || '';
@@ -784,7 +753,7 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('edit-item-price', (payload) => {
+        on('edit-item-price', (payload) => {
             const username = payload?.username || '';
             const itemId = payload?.itemId;
             const newPrice = Number(payload?.newPrice || 0);
@@ -861,7 +830,7 @@ function setupLiveHandler(io, ctx) {
             }
         });
 
-        socket.on('get-history-list', () => {
+        on('get-history-list', () => {
             const safeId = ctx.safeStorageId(userId);
             const historyDir = path.join(ctx.HISTORY_ROOT_DIR, safeId);
             if (!fs.existsSync(historyDir)) fs.mkdirSync(historyDir, { recursive: true });
@@ -884,7 +853,7 @@ function setupLiveHandler(io, ctx) {
          });
 
          // Tự động phục hồi trạng thái phiên làm việc khi reconnect/F5
-         socket.on('restore-live-session', ({ sessionId } = {}) => {
+         on('restore-live-session', ({ sessionId } = {}) => {
              if (!sessionId) return;
              try {
                  // Legacy JSON file session → khôi phục trực tiếp từ file (chính xác tuyệt đối)
@@ -959,7 +928,7 @@ function setupLiveHandler(io, ctx) {
              }
          });
 
-        socket.on('load-history-file', (fileName) => {
+        on('load-history-file', (fileName) => {
             const rawFileName = String(fileName || '');
             const isSharedFile = rawFileName.startsWith('shared:');
             const targetName = isSharedFile ? rawFileName.replace(/^shared:/, '') : rawFileName;

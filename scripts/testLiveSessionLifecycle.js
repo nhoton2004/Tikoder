@@ -386,7 +386,12 @@ test('session detail API is read-only for saved/merged/legacy histories and enfo
     const context = { fs, path, liveSessionStore: store, LIVE_SESSIONS_DIR: directory, console,
         getLiveRuntime: () => ({}), getDb: () => { throw new Error('sqlite unavailable in fixture'); },
         requireApiAuth: auth, historyWorkspace: require('../utils/historyOrderWorkspace'),
-        app: { get(url, middleware, handler) { assert.equal(middleware, auth); route = handler; } },
+        app: {
+            get(url, middleware, handler) { assert.equal(middleware, auth); route = handler; },
+            post(url, middleware, handler) { assert.equal(middleware, auth); },
+            patch(url, middleware, handler) { assert.equal(middleware, auth); },
+            delete(url, middleware, handler) { assert.equal(middleware, auth); }
+        },
         readLegacyHistorySession: (uid, name, options) => ({ id: name, orders: [{ id: 'legacy-order' }] })
     };
     vm.createContext(context);

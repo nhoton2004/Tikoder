@@ -27,13 +27,6 @@ function requireAdmin(req, res, next) {
     next();
 }
 
-function requireSuperAdmin(req, res, next) {
-    const user = req.session?.user;
-    if (!user || !user.uid) return res.status(401).json({ error: 'Chưa đăng nhập' });
-    if (user.role !== 'super_admin') return res.status(403).json({ error: 'Chỉ Super Admin mới có quyền' });
-    next();
-}
-
 // Helper: đếm super_admin
 async function countSuperAdmins() {
     let count = 0;

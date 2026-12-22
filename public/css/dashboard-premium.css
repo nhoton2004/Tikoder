@@ -3629,24 +3629,6 @@ body[data-view="live"] .live-feed {
 }
 
 /* Final live-screen overrides: follow node 7:171 after the legacy shell rules. */
-@media (min-width: 981px) {
-    body[data-view="live"] .app-shell {
-        grid-template-columns: 70px minmax(0, 1fr) !important;
-    }
-
-    body[data-view="live"] .sidebar {
-        padding: 14px 10px !important;
-    }
-
-    body[data-view="live"] .brand-copy,
-    body[data-view="live"] .menu-label,
-    body[data-view="live"] .sidebar-toggle-label {
-        opacity: 0 !important;
-        max-width: 0 !important;
-        pointer-events: none;
-    }
-}
-
 body[data-view="live"] .topbar-title h1 {
     font-size: 14px !important;
     color: #ff003c !important;

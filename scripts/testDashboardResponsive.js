@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.argv[2] || 'playwright-core');
+const { chromium } = require(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'playwright-core');
+const sidebarOnly = process.argv.includes('--sidebar-only');
 const root = path.join(__dirname, '..');
 const widths = [360, 390, 430, 768, 980, 1024, 1180, 1440];
 const customers = [{
@@ -16,18 +17,13 @@ const customers = [{
 (async () => {
     const browser = await chromium.launch(process.platform === 'win32' ? { channel: 'msedge' } : {});
     try {
-        const request = await browser.newContext();
-        const tailwind = await request.request.get('https://cdn.tailwindcss.com', { timeout: 30000 });
-        assert.equal(tailwind.ok(), true, 'Tailwind CDN must load for representative layout checks');
-        const tailwindScript = await tailwind.body();
-        await request.close();
         let checks = 0;
         for (const theme of ['light', 'dark']) {
             for (const collapsed of [false, true]) {
                 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
                 await context.addInitScript(({ theme, collapsed }) => {
                     localStorage.setItem('theme', theme);
-                    localStorage.setItem('sidebarCollapsed', String(collapsed));
+                    if (localStorage.getItem('sidebarCollapsed') === null) localStorage.setItem('sidebarCollapsed', String(collapsed));
                 }, { theme, collapsed });
                 let list = structuredClone(customers);
                 const quotes = [];
@@ -45,7 +41,6 @@ const customers = [{
                 await context.route('**/*', async route => {
                     const url = new URL(route.request().url());
                     const pathname = url.pathname;
-                    if (url.hostname === 'cdn.tailwindcss.com') return route.fulfill({ contentType: 'application/javascript', body: tailwindScript });
                     if (url.hostname !== 'tikoder.test') return route.abort();
                     if (pathname === '/socket.io/socket.io.js') return route.fulfill({ contentType: 'application/javascript', body: 'window.__socketHandlers = {}; window.__socketEmits = []; window.io = () => ({on(name, handler){ window.__socketHandlers[name] = handler; }, emit(...args){window.__socketEmits.push(args);}, timeout(){return this;}});' });
                     if (pathname.startsWith('/api/')) {
@@ -123,6 +118,59 @@ const customers = [{
                 page.on('dialog', dialog => dialog.accept(dialog.type() === 'prompt' ? (promptAnswers.shift() ?? 'Tên Zalo kiểm thử') : undefined));
                 await page.goto('http://tikoder.test/app');
                 await page.waitForFunction(() => typeof window.switchView === 'function');
+                if (sidebarOnly) {
+                    for (const width of [390, 768, 980, 981, 1023, 1024, 1440]) {
+                        await page.setViewportSize({ width, height: 900 });
+                        await page.addStyleTag({ content: '*, *::before, *::after, #app-sidebar { transition: none !important; animation: none !important; }' });
+                        for (const view of ['live', 'overview']) {
+                            await page.evaluate(view => switchView(view), view);
+                            if (width <= 980) {
+                                await page.locator(width < 768 ? '#mobile-menu-toggle' : '#sidebar-mobile-toggle').click();
+                                assert.equal(await page.locator('#sidebar-mobile-toggle').getAttribute('aria-expanded'), 'true');
+                                assert.equal(await page.locator('#app-sidebar').evaluate(el => el.inert), false);
+                                assert.ok(await page.locator('#app-sidebar').evaluate(el => el.getBoundingClientRect().left >= 0), 'Open drawer must be on screen');
+                                await page.keyboard.press('Escape');
+                                assert.equal(await page.locator('#sidebar-mobile-toggle').getAttribute('aria-expanded'), 'false');
+                                assert.ok(await page.locator('#app-sidebar').evaluate(el => el.getBoundingClientRect().right <= 0), 'Closed drawer must be off screen');
+                            } else {
+                                for (let i = 0; i < 2; i++) {
+                                    const state = await page.evaluate(() => {
+                                        const sidebar = document.querySelector('#app-sidebar');
+                                        const label = sidebar.querySelector('.menu-item[data-view="live"] .menu-label');
+                                        const style = getComputedStyle(label);
+                                        return { collapsed: document.querySelector('.app-shell').dataset.sidebarCollapsed === 'true',
+                                            width: sidebar.getBoundingClientRect().width,
+                                            visible: style.display !== 'none' && Number(style.opacity) > 0 && label.getBoundingClientRect().width > 0 };
+                                    });
+                                    assert.ok(Math.abs(state.width - (state.collapsed ? 70 : 240)) < 1, `${theme}/${width}/${view}: ${JSON.stringify(state)}`);
+                                    assert.equal(state.visible, !state.collapsed, `${theme}/${width}/${view}: label visibility`);
+                                    await page.locator('#sidebar-toggle').click();
+                                    assert.equal(await page.locator('.app-shell').getAttribute('data-sidebar-collapsed'), String(!state.collapsed));
+                                }
+                            }
+                            if (view === 'live') {
+                                const button = page.locator('[data-live-orders-toggle]');
+                                await button.click();
+                                assert.equal(await button.getAttribute('aria-expanded'), 'false');
+                                assert.equal(await page.locator('#live-current-orders-panel').evaluate(el => el.classList.contains('is-collapsed')), true);
+                                assert.equal(await page.locator('#live-current-orders-panel').evaluate(el => getComputedStyle(el).display), 'none');
+                                await button.click();
+                                assert.equal(await button.getAttribute('aria-expanded'), 'true');
+                                assert.notEqual(await page.locator('#live-current-orders-panel').evaluate(el => getComputedStyle(el).display), 'none');
+                            }
+                            checks++;
+                        }
+                    }
+                    await page.setViewportSize({ width: 1440, height: 900 });
+                    await page.locator('#sidebar-toggle').click();
+                    const saved = await page.evaluate(() => localStorage.getItem('sidebarCollapsed'));
+                    await page.reload();
+                    await page.waitForFunction(() => typeof window.switchView === 'function');
+                    assert.equal(await page.locator('.app-shell').getAttribute('data-sidebar-collapsed'), saved);
+                    assert.deepEqual(errors, [], 'Browser runtime errors');
+                    await context.close();
+                    continue;
+                }
                 for (const width of widths) {
                     await page.setViewportSize({ width, height: width < 768 ? 844 : 1100 });
                     for (const view of ['overview', 'live', 'orders', 'customers', 'quotes', 'settings']) {
@@ -423,7 +471,7 @@ const customers = [{
                 await context.close();
             }
         }
-        console.log(`PASS ${checks} layout checks, real Edge rendering with mocked APIs (no production data modified)`);
+        console.log(`PASS ${checks} ${sidebarOnly ? 'sidebar' : 'layout'} checks with mocked APIs (no production data modified)`);
     } finally {
         await browser.close();
     }

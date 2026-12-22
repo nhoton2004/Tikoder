@@ -21,13 +21,16 @@ function safeId(value) {
 }
 function filePath(userId) { return path.join(DATA_DIR, `${safeId(userId)}.json`); }
 function validateRecord(parsed) {
-    if (!parsed || !Array.isArray(parsed.sessions) || (parsed.revision !== undefined && (!Number.isSafeInteger(parsed.revision) || parsed.revision < 0))) throw new Error('Dữ liệu phiên live không hợp lệ');
+    if (!parsed || !Array.isArray(parsed.sessions)) throw new Error('Dữ liệu phiên live không hợp lệ');
+    const batches = Array.isArray(parsed.batches) ? parsed.batches : [];
+    if (parsed.revision !== undefined && (!Number.isSafeInteger(parsed.revision) || parsed.revision < 0)) throw new Error('Dữ liệu phiên live không hợp lệ');
     if (parsed.receipts !== undefined && (!parsed.receipts || Array.isArray(parsed.receipts) || typeof parsed.receipts !== 'object')) throw new Error('Dữ liệu request receipts không hợp lệ');
     if (parsed.sessions.some(s => !s || typeof s.id !== 'string' || (s.orders !== undefined && !Array.isArray(s.orders)) || (s.segments !== undefined && !Array.isArray(s.segments)))) throw new Error('Schema phiên live không hợp lệ');
-    return { schemaVersion: 2, revision: 0, receipts: {}, ...parsed };
+    if (batches.some(b => !b || typeof b.id !== 'string' || typeof b.userId !== 'string' || typeof b.name !== 'string')) throw new Error('Schema đợt live không hợp lệ');
+    return { schemaVersion: 2, revision: 0, sessions: [], batches, receipts: {}, ...parsed };
 }
 function readError(error, target) {
-    if (error.code === 'ENOENT') return { schemaVersion: 2, revision: 0, sessions: [], receipts: {} };
+    if (error.code === 'ENOENT') return { schemaVersion: 2, revision: 0, sessions: [], batches: [], receipts: {} };
     error.message = `Không thể đọc nguồn ${target}: ${error.message}. Kiểm tra backup .bak; không ghi đè nguồn lỗi.`;
     throw error;
 }
@@ -87,16 +90,100 @@ function mutate(userId, operation, meta) {
         return result;
     });
 }
+async function mutateRecord(userId, operation, meta) {
+    return serialize(userId, async () => {
+        const previous = await readRecordAsync(userId);
+        if (checkReceipt(previous, meta)) return { duplicate: true };
+        const next = clone(previous);
+        const result = operation(next.sessions, next.batches);
+        await commitRecord(userId, previous, next, meta);
+        return result;
+    });
+}
 function createLiveSession(userId, data = {}) {
     return mutate(userId, sessions => {
         const now = new Date().toISOString();
         const id = data.id || generateSessionId();
         if (sessions.some(s => s.id === id)) throw new Error('ID phiên live đã tồn tại');
         const orders = Array.isArray(data.orders) ? data.orders : flattenConfirmedOrders(data.orders || {});
-        const session = { id, userId, type: data.type || 'live_session', liveName: data.liveName || 'Phiên live', tiktokUsername: data.tiktokUsername || '', startedAt: data.startedAt || now, endedAt: data.endedAt === null ? null : (data.endedAt || now), createdAt: now, lastActivityAt: data.lastActivityAt || now, orders, summary: data.summary || calculateSessionSummary(orders) };
+        const session = { id, userId, type: data.type || 'live_session', liveName: data.liveName || 'Phiên live', tiktokUsername: data.tiktokUsername || '', startedAt: data.startedAt || now, endedAt: data.endedAt === null ? null : (data.endedAt || now), createdAt: now, lastActivityAt: data.lastActivityAt || now, orders, summary: data.summary || calculateSessionSummary(orders), batchId: data.batchId || null, manual: Boolean(data.manual) };
         if (Array.isArray(data.segments)) session.segments = data.segments;
         if (Array.isArray(data.sourceSessionIds)) session.sourceSessionIds = data.sourceSessionIds;
         sessions.unshift(session);
+        return session;
+    });
+}
+function createBatch(userId, { name, note }) {
+    const trimmedName = cleanDisplayText(String(name || '')).trim().slice(0, 120);
+    if (!trimmedName) throw new Error('Tên đợt không được để trống');
+    return mutateRecord(userId, (sessions, batches) => {
+        const batchId = crypto.randomUUID();
+        const now = new Date().toISOString();
+        batches.push({ id: batchId, userId, name: trimmedName, note: cleanDisplayText(String(note || '')).slice(0, 255) || undefined, createdAt: now, updatedAt: now });
+        return { id: batchId, name: trimmedName };
+    });
+}
+function deleteBatch(userId, batchId) {
+    return mutateRecord(userId, (sessions, batches) => {
+        const batchIndex = batches.findIndex(b => b.id === batchId);
+        if (batchIndex < 0) return false;
+        batches.splice(batchIndex, 1);
+        sessions.forEach(s => { if (s.batchId === batchId) { s.batchId = null; s.lastActivityAt = new Date().toISOString(); } });
+        return true;
+    });
+}
+function createManualSession(userId, { liveName, startedAt, batchId }) {
+    const now = new Date().toISOString();
+    let start;
+    if (!startedAt || startedAt === '') {
+        start = new Date();
+    } else {
+        const input = String(startedAt);
+        // Nếu không có timezone info (không có Z, không có [+-]HH:MM ở cuối), gắn +07:00 (Asia/Ho_Chi_Minh)
+        const hasTimezone = /Z$|[+-]\d{2}:?\d{2}$/.test(input);
+        const normalized = hasTimezone
+            ? input.replace(/([+-]\d{2}):(\d{2})$/, '$1$2')
+            : input + '+07:00';
+        start = new Date(normalized);
+    }
+    if (!Number.isFinite(start.getTime())) throw Object.assign(new Error('Ngày giờ bắt đầu không hợp lệ (dùng ISO 8601: YYYY-MM-DDTHH:mm:ss.sssZ hoặc YYYY-MM-DDTHH:mm:ss với timezone +07:00)'), { status: 400 });
+    const startedAtIso = start.toISOString();
+    const endedAtIso = startedAtIso;
+    return mutateRecord(userId, (sessions, batches) => {
+        if (batchId) {
+            const found = batches.find(b => b.id === batchId);
+            if (!found) throw Object.assign(new Error('Không tìm thấy đợt'), { status: 404 });
+        }
+        const session = {
+            id: generateSessionId(),
+            userId,
+            type: 'live_session',
+            liveName: cleanDisplayText(String(liveName || '')).trim() || 'Phiên thủ công',
+            tiktokUsername: '',
+            startedAt: startedAtIso,
+            endedAt: endedAtIso,
+            createdAt: now,
+            lastActivityAt: now,
+            orders: [],
+            summary: calculateSessionSummary([]),
+            segments: [],
+            batchId: batchId || null,
+            manual: true
+        };
+        sessions.unshift(session);
+        return session;
+    });
+}
+function moveSessionToBatch(userId, sessionId, batchId) {
+    return mutateRecord(userId, (sessions, batches) => {
+        if (batchId !== null) {
+            const found = batches.find(b => b.id === batchId);
+            if (!found) throw Object.assign(new Error('Không tìm thấy đợt'), { status: 404 });
+        }
+        const session = sessions.find(s => s.id === sessionId);
+        if (!session) throw Object.assign(new Error('Không tìm thấy phiên'), { status: 404 });
+        session.batchId = batchId || null;
+        session.lastActivityAt = new Date().toISOString();
         return session;
     });
 }
@@ -338,4 +425,4 @@ async function renameLiveSession(userId, sessionId, newName) {
     return found;
 }
 
-module.exports = { ...projection, readUserSessions, readRecord, writeUserSessions, createLiveSession, getLiveSessionById, deleteLiveSession, updateLiveSession, startLiveSession, readIndexedRows, migrationAudit, migrateUserIndexes, DATA_DIR, HISTORY_DIR, ARCHIVE_DIR, archiveOldIndexes, serialize, operationMeta, isDuplicate, recordReceipt, recoveryVersion, recoveryCandidates, requestIndexUpdate, recoverBackup, initialize, drain, dispose, rowToSession, rowToOrder, renameLiveSession };
+module.exports = { ...projection, readUserSessions, readRecord, writeUserSessions, createLiveSession, getLiveSessionById, deleteLiveSession, updateLiveSession, startLiveSession, readIndexedRows, migrationAudit, migrateUserIndexes, DATA_DIR, HISTORY_DIR, ARCHIVE_DIR, archiveOldIndexes, serialize, operationMeta, isDuplicate, recordReceipt, recoveryVersion, recoveryCandidates, requestIndexUpdate, recoverBackup, initialize, drain, dispose, rowToSession, rowToOrder, renameLiveSession, mutateRecord, createBatch, deleteBatch, createManualSession, moveSessionToBatch };

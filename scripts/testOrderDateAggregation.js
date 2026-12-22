@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const liveSessionDateMerge = require('../utils/liveSessionDateMerge');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const dashboardSource = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'dashboard.js'), 'utf8');
@@ -119,6 +120,7 @@ function datasetHarness(options = {}) {
     const fallbackRows = options.fallbackRows || [];
     const context = vm.createContext({
         Date, Intl, Map, Set, Object, Number, String, Math, JSON, Array,
+        liveSessionDateMerge,
         getLiveRuntime: () => runtime,
         isAdminOrSuperAdmin: () => false,
         currentLiveRows: () => liveRows,
@@ -202,6 +204,7 @@ function overviewRow(overrides = {}) {
 function aggregationHarness(runtime) {
     const context = vm.createContext({
         Date, Intl, Map, Set, Object, Number, String, Math, JSON,
+        liveSessionDateMerge,
         getLiveRuntime: () => runtime,
         customerStore: { normalizeTikTokUsername: value => String(value || '').replace(/^@/, '').toLowerCase() },
         normalizeOrderCustomerName: (name, username) => String(name || username || ''),

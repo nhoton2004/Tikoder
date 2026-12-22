@@ -2,6 +2,7 @@
 
 const express = require('express');
 const net = require('node:net');
+const path = require('node:path');
 const { isLocal } = require('../utils/zaloAutoReplyService');
 function isPrivateLan(address) {
     const value = address?.startsWith('::ffff:') ? address.slice(7) : address;
@@ -26,7 +27,7 @@ function createIntegrationRouter(service) {
         try {
             const uid = service.verifyDataAccess(req.headers, req.socket.remoteAddress);
             const image = service.image(uid);
-            res.set('Cache-Control', 'no-store').set('X-Content-Type-Options', 'nosniff').type(image.mime).sendFile(image.filename);
+            res.set('Cache-Control', 'no-store').set('X-Content-Type-Options', 'nosniff').type(image.mime).sendFile(path.basename(image.filename), { root: path.dirname(image.filename) });
         } catch (error) { errorResponse(res, error); }
     });
     for (const action of ['inspect', 'send']) router.post('/' + action, (req, res) => {
@@ -65,7 +66,7 @@ function createUiRouter(service, requireAuth) {
     router.get('/image', (req, res, next) => {
         try {
             const image = service.image(uid(req));
-            res.set('X-Content-Type-Options', 'nosniff').type(image.mime).sendFile(image.filename, error => {
+            res.set('X-Content-Type-Options', 'nosniff').type(image.mime).sendFile(path.basename(image.filename), { root: path.dirname(image.filename) }, error => {
                 if (error) {
                     if (res.headersSent) return next(error);
                     errorResponse(res, error);

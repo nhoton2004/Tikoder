@@ -3,18 +3,18 @@
 ## Phạm vi
 
 - Một tiến trình Tikoder; không scale nhiều replica cùng ghi `data/` và `history/`.
-- Node 24, `npm ci --omit=dev`, chạy bằng UID/GID 1000 (`node`).
+- Node 26, `npm ci --omit=dev`, chạy bằng UID/GID 1000 (`node`).
 - Session SQLite nằm tại `data/sessions.sqlite`, sống qua việc tạo lại container.
 - `/healthz` kiểm tra tiến trình HTTP; không xác nhận Firebase/TikTok/máy in/n8n đang kết nối.
 - Zalo Web/Edge thử nghiệm bị tắt trong container. Zalo personal là service tùy chọn độc lập.
-- Local chỉ bind loopback. Production thêm Caddy HTTPS. DebtTracker chưa có lớp xác thực nên chỉ bind loopback.
+- Local chỉ bind loopback. Production thêm Caddy HTTPS.
 
 ## Chuẩn bị
 
 1. Cài Docker Engine hoặc Docker Desktop chạy Linux containers, có Docker Compose v2.
 2. Chạy từ thư mục gốc repo. Chuẩn bị `.env` từ `.env.example` nếu chưa có; không ghi đè `.env` đang dùng.
 3. Đặt Firebase service-account JSON hợp lệ tại `firebase-service-account.json`. Ba biến `FIREBASE_PROJECT_ID/PRIVATE_KEY/CLIENT_EMAIL` không thay thế file này trong mã hiện tại.
-4. Có sẵn `data/`, `history/`, `config.json`. Máy mới có thể tạo hai thư mục trống và `config.json` chứa `{}`; khi di chuyển, chép dữ liệu hiện có thay vì tạo mới.
+4. Có sẵn `data/`, `history/`, `config.json`. `config.json` không được track trong git (app ghi `shopName`/`printerInterface`/`tiktokSignApiKey` vào đây lúc runtime, nên coi là file secret). Máy mới chép từ `config.example.json`: `cp config.example.json config.json`. Khi di chuyển dữ liệu, chép file hiện có thay vì tạo mới.
 5. Tạo `SESSION_SECRET` ngẫu nhiên ít nhất 32 ký tự; giữ nguyên secret qua các lần deploy để giữ phiên đăng nhập. Không dùng chuỗi mẫu.
 6. Trên Linux, cấp UID 1000 quyền ghi `data/`, `history/`, `config.json`, và quyền đọc Firebase JSON. Ví dụ với các đường dẫn đã kiểm tra:
 
@@ -38,7 +38,7 @@ docker compose ps
 docker compose logs --tail 100 tiktok-app
 ```
 
-Mở `http://localhost:3000`. Có thể đổi `APP_PORT` nếu cổng đang dùng, đồng thời cập nhật `CORS_ORIGIN` và `PUBLIC_APP_URL`. Không dùng `docker compose config` không có `--quiet` khi chia sẻ log vì cấu hình render có thể chứa secret.
+Mở `http://localhost:3000`. Có thể đổi `APP_PORT` nếu cổng đang dùng, đồng thời cập nhật `CORS_ORIGIN` và `PUBLIC_APP_URL`. Cổng chỉ publish trên loopback (`APP_BIND_ADDR` mặc định `127.0.0.1`); chỉ đặt `APP_BIND_ADDR=0.0.0.0` khi thật sự muốn mở cho LAN nội bộ, và nhớ app không có lớp bảo vệ nào ngoài đăng nhập Firebase. Không dùng `docker compose config` không có `--quiet` khi chia sẻ log vì cấu hình render có thể chứa secret.
 
 Healthcheck chuyển unhealthy không tự làm Docker restart; `restart: unless-stopped` áp dụng khi tiến trình thoát. Cần giám sát nếu vận hành dài hạn.
 
@@ -82,21 +82,13 @@ docker compose -f docker-compose.yml -f compose.integrations.yml --profile autom
 
 Khi đăng nhập lần đầu, chủ động đặt `ZALO_PERSONAL_ALLOW_QR_LOGIN=true`, quét `data/zalo-personal/login-qr.png`; sau khi có credentials đổi về `false` và tạo lại adapter. Credentials và command-state không được xóa khi restart vì state ngăn gửi trùng. Adapter không publish cổng 3010 ra host. Chỉ bật sau khi workflow đã sẵn sàng; mặc định profile không chạy và không gửi tin thật.
 
-## DebtTracker (tùy chọn)
-
-```sh
-docker compose -f docker-compose.yml -f compose.integrations.yml --profile debt up -d --build debttracker
-```
-
-Mở `http://localhost:3001`. Volume `debt_data` lưu `/app/data/debts.db`. Volume mới là database trống; nếu cần lịch sử, dừng DebtTracker cũ và mới rồi sao chép `DebtTracker/debts.db` vào volume trước khi sử dụng, giữ ownership UID 1000. Không mount nguyên thư mục ứng dụng để tránh che mã nguồn/node_modules.
-
 ## Backup, restore và rollback
 
 Thực hiện trong cửa sổ bảo trì. Với mỗi lệnh Compose, dùng cùng các `-f` và profile như khi khởi động.
 
 1. Dừng toàn bộ tiến trình ghi dữ liệu, kể cả tiến trình host nếu có; chạy `docker compose ... stop`.
 2. Sao lưu cùng một thời điểm: `data/`, `history/`, `config.json`, `.env`, Firebase JSON. Bảo vệ backup vì có thông tin khách hàng và secret. Sao lưu toàn bộ thư mục dữ liệu, kể cả SQLite WAL/SHM nếu còn.
-3. Nếu dùng integrations, sao lưu thêm named volumes `tikoder_n8n_data`, `tikoder_debt_data`; production thêm `tikoder_caddy_data`, `tikoder_caddy_config`. Tên thay đổi nếu dùng `-p`/COMPOSE_PROJECT_NAME; xác nhận bằng `docker volume ls`.
+3. Nếu dùng integrations, sao lưu thêm named volume `tikoder_n8n_data`; production thêm `tikoder_caddy_data`, `tikoder_caddy_config`. Tên thay đổi nếu dùng `-p`/COMPOSE_PROJECT_NAME; xác nhận bằng `docker volume ls`.
 4. Khởi động lại và kiểm tra health/login. Không dùng `down -v` vì sẽ xóa named volumes.
 5. Thử restore vào thư mục độc lập và Compose project khác (`-p tikoder-restore`), cổng khác, notification/Zalo tắt. Dùng bản sao credential được bảo vệ; không cho hai instance cùng ghi dữ liệu gốc. Kiểm tra số bản ghi và mở một lịch sử đã biết trước khi coi backup hợp lệ.
 
@@ -111,9 +103,9 @@ npm run test:docker
 
 Test Docker runtime chạy Node trong thư mục tạm: session tồn tại sau mở lại database, hết hạn/touch/logout, giới hạn origin webhook, worker chờ công việc đang chạy, HTTP health/auth/CORS và handler SIGTERM. Trên Windows test gửi tín hiệu qua IPC để kích hoạt handler, không khẳng định hành vi signal của Linux container.
 
-Trên máy có Docker, cần kiểm tra tiếp: build sạch trên Node 24, Compose config, health, đăng nhập Firebase qua HTTPS, Socket.IO khi livestream, xuất Excel, kết nối máy in LAN, `up -d --force-recreate` vẫn giữ dữ liệu/session, dừng khi đang xử lý và restore bản backup. Không bật workflow gửi thật để smoke test.
+Trên máy có Docker, cần kiểm tra tiếp: build sạch trên Node 26, Compose config, health, đăng nhập Firebase qua HTTPS, Socket.IO khi livestream, xuất Excel, kết nối máy in LAN, `up -d --force-recreate` vẫn giữ dữ liệu/session, dừng khi đang xử lý và restore bản backup. Không bật workflow gửi thật để smoke test.
 
-Máy triển khai hiện chưa tìm thấy Docker CLI, nên image/Compose và backup/restore thực tế chưa được xác minh. Các test Node cục bộ không thay thế kiểm thử container.
+Máy triển khai đã có Docker CLI (Docker 29.9.3, Compose v5.7.0) nhưng daemon Docker Desktop chưa chạy, nên image/Compose và backup/restore thực tế vẫn chưa được xác minh. Các test Node cục bộ không thay thế kiểm thử container.
 
 ## Tài liệu tham chiếu
 

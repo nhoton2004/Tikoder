@@ -1,0 +1,6 @@
+{
+  "_note": "Bản mẫu: chép thành config.json (cp config.example.json config.json). File config.json bị app ghi đè lúc runtime khi lưu Cài đặt. printerInterface: tcp://<ip>:<port> hoặc usb://<device>; để rỗng dùng mặc định trong server.js.",
+  "shopName": "",
+  "printerInterface": "",
+  "tiktokSignApiKey": ""
+}

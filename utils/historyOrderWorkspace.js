@@ -17,7 +17,7 @@ function mutate(orders, body, normalizeUsername) {
     if (body.action === 'add') {
         const existing = next.find(matches);
         next.push({ id: 'order_' + crypto.randomUUID(), customerUsername: username,
-            customerName: existing?.customerName || username, profilePictureUrl: existing?.profilePictureUrl || '',
+            customerName: String(body.customerName || '').trim() || existing?.customerName || username, profilePictureUrl: existing?.profilePictureUrl || '',
             productName: label(body.text), price: amount(body.price), total: amount(body.price), quantity: 1,
             createdAt: new Date().toISOString(), time: new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) });
         return next;

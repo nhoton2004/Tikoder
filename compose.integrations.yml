@@ -57,22 +57,5 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-  debttracker:
-    build: ./DebtTracker
-    profiles: [debt]
-    init: true
-    restart: unless-stopped
-    environment:
-      DB_PATH: /app/data/debts.db
-    ports:
-      - "127.0.0.1:${DEBT_PORT:-3001}:3001"
-    volumes:
-      - debt_data:/app/data
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 volumes:
   n8n_data:
-  debt_data:

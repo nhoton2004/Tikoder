@@ -1,14 +1,7 @@
         const socket = io();
-        socket.on('connect', () => {
-            const sessionKey = getScopedStorageKey('activeSessionId');
-            const activeSessionId = sessionKey ? localStorage.getItem(sessionKey) : null;
-            if (activeSessionId) {
-                socket.emit('restore-live-session', { sessionId: activeSessionId });
-            }
-        });
         document.body.classList.add('live-disconnected');
         const chatFeed = document.getElementById('chat-feed');
-        const tiktokIdInput = document.getElementById('default-tiktok-id');
+        const tiktokIdInput = document.getElementById('tiktok-id');
         const btnConnect = document.getElementById('btn-connect');
         const statusMsg = document.getElementById('status-msg');
         const shopNameInput = document.getElementById('shop-name');
@@ -21,7 +14,6 @@
         const historyModal = document.getElementById('history-modal');
         const historyListContent = document.getElementById('history-list-content');
         const sectionConnect = document.getElementById('section-connect');
-        const sectionComments = document.getElementById('section-comments');
         const sectionOrders = document.getElementById('section-orders');
         const sectionCurrentOrders = document.getElementById('section-current-orders');
         const sectionLiveWorkspace = document.getElementById('section-live-workspace');
@@ -84,6 +76,8 @@
         let currentUserUid = '';
         let currentUserRole = 'user';
         let currentView = 'overview';
+        // Chỉ bật khi người dùng bấm Kết nối tại màn Live; hộp khôi phục chỉ mở khi cờ này còn hiệu lực
+        let pendingLiveConnectIntent = false;
         const settingsRouteByView = {
             'settings-appearance': 'appearance',
             'settings-connection': 'connection',
@@ -1066,13 +1060,6 @@
             });
         }
 
-        function toDateInputValue(date) {
-            const d = String(date.getDate()).padStart(2, '0');
-            const m = String(date.getMonth() + 1).padStart(2, '0');
-            const y = date.getFullYear();
-            return `${d}/${m}/${y}`;
-        }
-
         function toApiDateValue(date) {
             const y = date.getFullYear();
             const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -1136,11 +1123,6 @@
             if (!parseDisplayDate(overviewStartInput.value) || !parseDisplayDate(overviewEndInput.value)) return;
             if (overviewRefreshTimer) clearTimeout(overviewRefreshTimer);
             overviewRefreshTimer = setTimeout(() => refreshOverviewData(false), 800);
-        }
-
-        function toLocalDate(value) {
-            const date = new Date(`${value}T00:00:00`);
-            return Number.isNaN(date.getTime()) ? null : date;
         }
 
         function formatApiDateShort(value) {
@@ -1471,31 +1453,6 @@
             `;
         }
 
-        function renderOverviewConversionChart(containerId, daily) {
-            const container = document.getElementById(containerId);
-            if (!container) return;
-
-            if (!daily || daily.length === 0) {
-                container.innerHTML = `<div class="h-full flex items-center justify-center text-sm text-gray-400">${currentLang === 'en' ? 'No data' : 'Chưa có dữ liệu'}</div>`;
-                return;
-            }
-
-            container.innerHTML = `
-                <div class="overview-bars">
-                    ${daily.map(d => {
-                        const convRate = d.comments > 0 ? (d.orders / d.comments) * 100 : 0;
-                        const height = Math.max(6, Math.min(100, Math.round(convRate)));
-                        return `
-                            <div class="overview-bar" title="${d.date}: ${convRate.toFixed(1)}%">
-                                <div class="overview-bar-value bg-rose-500" style="height:${height}%"></div>
-                                <span class="text-[9px]">${d.date.slice(5)}</span>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-        }
-
         function formatFullDateTime(dateStr, timeStr) {
             if (!dateStr) return '—';
             let formattedDate = dateStr;
@@ -1658,10 +1615,6 @@
             `;
         }
 
-        function renderOverviewTopProducts() {
-            // Đã xóa phần top sản phẩm theo yêu cầu
-        }
-
         function setSectionVisibility(sectionEl, visible) {
             if (!sectionEl) return;
             const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1693,6 +1646,7 @@
             setSidebarDrawerOpen(false);
             closeCustomerEditor();
             currentView = view;
+            if (view !== 'live') pendingLiveConnectIntent = false;
             document.body.dataset.view = view;
 
             menuItems.forEach(btn => {
@@ -1766,6 +1720,7 @@
             UserAvatarMenu.close();
 
             if (view === 'customers') {
+                if (customerSearchInput) customerSearchInput.value = '';
                 loadCustomers();
             }
             if (view === 'creditor-debts' && window.CreditorDebtsPage) {
@@ -2118,6 +2073,12 @@
         };
 
         window.testConnectionFromSettings = () => {
+            if (liveUi.pending || liveUi.connecting) return;
+            if (liveUi.connected || currentLiveSessionId) {
+                alert('Đang có phiên Live đang mở. Hãy kết thúc phiên hiện tại trước khi kết nối mới.');
+                switchView('live');
+                return;
+            }
             const defaultTikTokIdInput = document.getElementById('default-tiktok-id');
             const defaultTikTokId = (defaultTikTokIdInput?.value || '').trim().replace('@', '');
             if (!defaultTikTokId) {
@@ -2127,16 +2088,9 @@
             
             // Tự lưu cài đặt trước khi kết nối
             saveSettings();
-            
-            // Thiết lập trạng thái và phát sự kiện kết nối
-            resetChatFeed();
-            activeBroadcasterId = defaultTikTokId;
-            socket.emit('start-live', {
-                uniqueId: defaultTikTokId,
-                sessionId: null // Buộc tạo session mới khi chủ động kết nối từ Settings
-            });
-            
-            // Chuyển ngay sang màn hình Live
+
+            // Chỉ điền sẵn ID và chuyển sang màn Live; chờ người dùng bấm Kết nối tại đó
+            if (tiktokIdInput) tiktokIdInput.value = defaultTikTokId;
             switchView('live');
         };
 
@@ -2348,56 +2302,6 @@
         window.showHistory = () => { historyModal.classList.remove('hidden'); socket.emit('get-history-list'); };
         window.closeHistory = () => historyModal.classList.add('hidden');
 
-        // Load session orders to current view (để có thể chỉnh sửa)
-        let historyLoadInFlight = false; // cờ nhận biết emit đến từ thao tác load history
-        window.loadSessionOrdersToCurrentView = async (sessionId) => {
-            try {
-                console.log(`🔍 Loading session: ${sessionId}`);
-                const res = await fetch('/api/live-sessions/' + encodeURIComponent(sessionId));
-                console.log(`📡 Response status: ${res.status}`);
-
-                // Legacy session không có REST endpoint → vẫn load qua socket
-                if (!res.ok && !String(sessionId).startsWith('legacy:')) {
-                    const errData = await res.json();
-                    alert(`❌ Load error (${res.status}): ${errData.error}`);
-                    return;
-                }
-
-                // Gửi sự kiện socket để server load CHÍNH XÁC session vào live runtime.
-                // Server sẽ emit session-info + all-confirmed-orders + manual-all-confirmed-orders.
-                historyLoadInFlight = true;
-                socket.emit('load-session-orders', { sessionId });
-
-                // Client reset trạng thái ngay (REPLACE, không merge) tránh hiện dữ liệu phiên cũ
-                activeLoadedSessionId = sessionId;
-                liveOrdersData = {};
-                ordersData = {};
-                calculateKpis();
-                refreshCommentUserTooltips();
-
-                closeLiveSessions();
-                switchView('orders');
-                if (sectionCurrentOrders) {
-                    sectionCurrentOrders.scrollIntoView({ block: 'start' });
-                }
-                const currentOrdersGrid = document.getElementById('current-orders-grid');
-                if (currentOrdersGrid) currentOrdersGrid.scrollTop = 0;
-
-                // Lấy thông tin session chỉ để hiển thị tên (dữ liệu đơn do server emit)
-                const data = res.ok ? await res.json() : null;
-                const session = data?.session;
-                const orders = data?.orders || [];
-                const totalOrders = orders.reduce((sum, order) => sum + (Array.isArray(order.items) ? order.items.length : (order.quantity || 1)), 0);
-                console.log(`✅ Đã yêu cầu load ${totalOrders} orders từ session: ${session?.liveName || sessionId}`);
-                showLiveToast(`✅ Đang load đơn từ: ${session?.liveName || sessionId}`, 'success');
-
-            } catch (e) {
-                historyLoadInFlight = false;
-                console.error('Load session orders error:', e);
-                alert('Lỗi load orders: ' + e.message);
-            }
-        };
-
         socket.on('history-list', (list) => {
             historyListContent.innerHTML = list.map(f => `
                 <div class="flex justify-between items-center p-3 border rounded-lg hover:bg-blue-50 transition cursor-pointer" onclick="loadHistory('${f.fileName}')">
@@ -2414,14 +2318,6 @@
         window.loadHistory = fileName => loadSessionOrdersToCurrentView(legacySessionId(fileName));
 
         window.openLegacyHistorySession = window.loadHistory;
-
-        socket.on('manual-history-data', (res) => {
-            ordersData = normalizeOrdersMap(res.data);
-            activeLoadedSessionId = res.sessionId;
-            statusMsg.innerText = (currentLang === 'en' ? 'History: ' : 'Lịch sử: ') + res.fileName;
-            calculateKpis();
-            refreshCommentUserTooltips();
-        });
 
         socket.on('history-data', res => loadSessionOrdersToCurrentView(legacySessionId(res.fileName)));
 
@@ -2471,15 +2367,6 @@
             calculateKpis();
             refreshCommentUserTooltips();
             syncConfirmedMsgIdsFromOrders(liveOrdersData);
-
-            if (historyLoadInFlight) {
-                historyLoadInFlight = false;
-                const customers = Object.keys(liveOrdersData || {}).length;
-                const items = Object.values(liveOrdersData || {}).reduce((s, c) => s + ((c.items && c.items.length) || 0), 0);
-                const total = Object.values(liveOrdersData || {}).reduce((s, c) => s + Number(c.total || 0), 0);
-                console.log(`[HISTORY_LOAD_CLIENT_RECEIVED] customers=${customers} items=${items} total=${total}`);
-                console.log(`[ORDERS_DATA_UPDATED] liveOrdersData customers=${customers} items=${items} total=${total}`);
-            }
 
             // Tắt spin
             const iconEl = document.querySelector('[onclick="refreshCurrentOrders()"] .material-symbols-outlined');
@@ -2881,6 +2768,7 @@
             liveUi.error = '';
             liveRequestTimer = setTimeout(() => {
                 clearLiveRequest();
+                pendingLiveConnectIntent = false;
                 liveUi.connecting = false;
                 liveUi.error = currentLang === 'en' ? 'No response. Check the connection and retry.' : 'Chưa nhận phản hồi. Kiểm tra kết nối và thử lại.';
                 renderLiveUi();
@@ -2914,8 +2802,11 @@
             }
         });
         socket.on('recovery-options', data => {
-            clearLiveRequest();
+            // Chỉ mở khi người dùng vừa bấm Kết nối ở màn Live; offer tự phát (load/reconnect) bị bỏ qua
+            if (!pendingLiveConnectIntent || currentView !== 'live') return;
             if (document.getElementById('live-recovery-dialog')) return;
+            clearLiveRequest();
+            renderLiveUi();
             const dialog = document.createElement('dialog');
             dialog.id = 'live-recovery-dialog';
             dialog.style.cssText = 'max-width:560px;width:90%;max-height:90vh;overflow:auto;padding:24px;border-radius:16px';
@@ -2958,7 +2849,7 @@
                 if (busy) return;
                 request = payload; busy = true; render(); status.textContent = 'Đang xử lý lựa chọn...';
                 socket.timeout(10000).emit('start-live', request, (error, result) => {
-                    if (!error && result?.ok) { close(); return; }
+                    if (!error && result?.ok) { pendingLiveConnectIntent = false; close(); renderLiveUi(); return; }
                     busy = false; clearLiveRequest(); render();
                     status.textContent = result?.error || 'Chưa nhận được phản hồi. Có thể thử lại cùng yêu cầu hoặc tải lại lựa chọn.';
                     retry.hidden = false; reload.hidden = false;
@@ -2983,13 +2874,21 @@
             fresh.onclick = () => closeAndCreate(true);
             retry.onclick = () => { if (request) submit(request); };
             reload.onclick = () => { if (!busy) { close(); socket.emit('get-recovery-options'); } };
-            cancel.onclick = () => { if (!busy) close(); };
-            dialog.oncancel = event => { if (busy) event.preventDefault(); else dialog.remove(); };
+            cancel.onclick = () => { if (!busy) { pendingLiveConnectIntent = false; close(); renderLiveUi(); } };
+            dialog.oncancel = event => {
+                if (busy) { event.preventDefault(); return; }
+                pendingLiveConnectIntent = false;
+                dialog.remove();
+                renderLiveUi();
+            };
             dialog.append(title, info, select, hostLabel, host, resume, selectedClose, fresh, cancel, status, retry, reload);
             document.body.appendChild(dialog); dialog.showModal();
         });
         socket.on('ask-resume-session', data => {
+            // Cùng điều kiện với hộp khôi phục: chỉ hỏi khi người dùng vừa bấm Kết nối ở màn Live
+            if (!pendingLiveConnectIntent || currentView !== 'live') return;
             const reuse = confirm(`Dùng lại lịch sử gần nhất của @${data.broadcasterId}?\n${data.session.liveName}\nBắt đầu: ${formatVnTimestamp(data.session.startedAt)}\n${data.session.endedAt ? 'Kết thúc: ' + formatVnTimestamp(data.session.endedAt) : 'Chưa kết thúc'}\n\nOK: Dùng lại (giữ các lượt cũ). Hủy: Tạo lịch sử mới.`);
+            pendingLiveConnectIntent = false;
             beginLiveRequest('start');
             socket.emit('start-live', { uniqueId: data.broadcasterId, resumeSessionId: reuse ? data.session.id : null });
         });
@@ -3015,6 +2914,7 @@
         });
         socket.on('disconnect', () => {
             clearLiveRequest();
+            pendingLiveConnectIntent = false;
             liveUi.connected = false;
             liveUi.connecting = false;
             renderLiveUi();
@@ -3026,6 +2926,7 @@
             const id = tiktokIdInput.value.trim().replace('@', '');
             if (!id) return alert(currentLang === 'en' ? 'Please input TikTok ID' : 'Nhập ID');
             resetChatFeed();
+            pendingLiveConnectIntent = currentView === 'live';
             beginLiveRequest('start');
             socket.emit('start-live', id);
         });
@@ -3033,6 +2934,7 @@
         socket.on('status', (data) => {
             liveUi.connected = !!data.connected;
             liveUi.connecting = false;
+            if (data.connected || data.error) pendingLiveConnectIntent = false;
             liveUi.error = data.error ? `${currentLang === 'en' ? 'Error' : 'Lỗi'}: ${data.error}` : '';
             if (liveUi.pending !== 'end' || data.error) clearLiveRequest();
             renderLiveUi();
@@ -4289,7 +4191,7 @@
             window.clearAllSelectedOrders();
         };
 
-        window.batchDeleteSelectedOrders = () => {
+        window.batchDeleteSelectedOrders = async () => {
             const count = window.selectedOrderUsernames.size;
             if (count === 0) return;
             const isManual = (currentView === 'orders' || currentView === 'customers');
@@ -4303,14 +4205,19 @@
                 const gridSelector = isManual ? '#section-current-orders [data-current-orders-grid]' : '#live-current-orders-panel [data-current-orders-grid]';
                 const grid = document.querySelector(gridSelector);
 
-                window.selectedOrderUsernames.forEach(username => {
-                    const norm = normalizeTikTokUsername(username);
+                const usernames = [...window.selectedOrderUsernames].map(normalizeTikTokUsername).filter(Boolean);
+                usernames.forEach(norm => {
                     delete dataTarget[norm];
                     if (grid) {
                         grid.querySelector(`[data-username="${CSS.escape(norm)}"]`)?.remove();
                     }
-                    socket.emit('delete-customer', { username: norm, isManual });
                 });
+                // History edit goes through the versioned REST path; live goes through the durable mutation path.
+                if (loadedHistoryName) {
+                    for (const norm of usernames) await mutateHistory('delete-customer', { username: norm });
+                } else {
+                    for (const norm of usernames) sendLiveMutation('delete-customer', { username: norm });
+                }
 
                 if (grid) {
                     const panel = grid.closest('[data-current-orders-panel]');
@@ -4522,18 +4429,6 @@
                 });
             });
         };
-        window.editItem = (username, itemId, oldText, oldPrice) => {
-            const textPrompt = currentLang === 'en' ? 'Edit comment/product:' : 'Sửa bình luận/sản phẩm:';
-            const text = normalizeDisplayText(prompt(textPrompt, oldText || '') || '');
-            if (!text) return;
-            const pricePrompt = currentLang === 'en' ? 'Enter new price:' : 'Nhập giá mới:';
-            const price = parseFloat(prompt(pricePrompt, oldPrice));
-            if (Number.isSafeInteger(price) && (loadedHistoryName ? price >= 0 : price > 0)) {
-                if (loadedHistoryName) return mutateHistory('edit', { username, itemId, text, price });
-                sendLiveMutation('edit-item', { username: normalizeTikTokUsername(username), itemId, text, price });
-            }
-        };
-
         window.printAllSummary = () => {
             const dataTarget = currentView === 'live' ? liveOrdersData : ordersData;
             let html = `<div style="font-family: 'Times New Roman', Times, serif; width: 80mm; margin: 0 auto; color: black; padding: 10px;">`;
@@ -4748,6 +4643,7 @@
         let liveGroupsCache = [];
         let collapsedLiveGroups = new Set();
         let liveSessionsCache = [];
+        let liveBatchesCache = [];
         let liveSessionsSearch = '';
         let expandedLiveSessions = new Set();
         let expandedLiveRuns = new Set();
@@ -4764,6 +4660,7 @@
             expandedLiveRuns = new Set();
             collapsedLiveGroups = new Set();
             liveSessionsSearch = '';
+            liveBatchesCache = [];
             const search = document.getElementById('live-sessions-search');
             if (search) search.value = '';
         }
@@ -4786,12 +4683,8 @@
                 }
                 const data = await res.json();
                 const sessions = Array.isArray(data.sessions) ? data.sessions : [];
-                if (sessions.length === 0) {
-                    liveSessionsCache = [];
-                    document.getElementById('live-sessions-list').innerHTML = `<p class="text-center text-gray-400 py-10">Chưa có phiên live nào.</p>`;
-                } else {
-                    renderLiveSessionsList(sessions);
-                }
+                liveBatchesCache = Array.isArray(data.batches) ? data.batches : [];
+                renderLiveSessionsList(sessions);
             } catch (e) {
                 document.getElementById('live-sessions-list').innerHTML = `<p class="text-center text-red-400 py-10">Load error: ${e.message}</p>`;
             }
@@ -5015,7 +4908,8 @@
             if (Array.isArray(sessions)) liveSessionsCache = sessions;
             const container = document.getElementById('live-sessions-list');
             const all = liveSessionsCache;
-            if (!all.length) {
+            const allLive = [...all, ...liveBatchesCache];
+            if (!allLive.length) {
                 container.innerHTML = `
                     <div class="text-center py-12 px-4">
                         <p class="text-base font-bold text-gray-700">${t('sessions.emptyTitle')}</p>
@@ -5037,12 +4931,21 @@
                 return haystack.includes(query);
             });
 
+            // Nếu có query và không có phiên khớp, nhưng có batches thì vẫn render batches phù hợp query
             if (sessionsToShow.length === 0) {
-                container.innerHTML = `<p class="text-center text-gray-400 py-10">Không có phiên khớp "${escapeHtml(query)}".</p>`;
+                if (!query && liveBatchesCache.length === 0) {
+                    container.innerHTML = `<p class="text-center text-gray-400 py-10">Không có phiên khớp "${escapeHtml(query)}".</p>`;
+                    return;
+                }
+                // Với query, chỉ hiển thị batches có tên khớp
+                const batchesToShow = query ? liveBatchesCache.filter(b => String(b.name || '').toLowerCase().includes(query)) : liveBatchesCache;
+                const groups = buildLiveGroups([], batchesToShow);
+                liveGroupsCache = groups.map(group => group.sessions.map(session => session.id));
+                container.innerHTML = groups.map((group, index) => renderLiveGroup(group, index, Boolean(query))).join('');
                 return;
             }
 
-            const groups = buildLiveGroups(sessionsToShow);
+            const groups = buildLiveGroups(query ? sessionsToShow : all, liveBatchesCache);
             liveGroupsCache = groups.map(group => group.sessions.map(session => session.id));
             container.innerHTML = groups.map((group, index) => renderLiveGroup(group, index, Boolean(query))).join('');
         }
@@ -5064,23 +4967,38 @@
         }
 
         // Gom các phiên cùng ngày (giờ VN) + cùng kênh (@username) thành một
-        // "đợt live" cấp cha; bên trong là các phiên con (giữ nguyên logic chọn
-        // phiên/đợt/ngày và gộp).
-        function buildLiveGroups(sessions) {
+        // "phiên theo ngày" cấp cha; bên trong là các phiên con. Đợt thủ công
+        // (batches) được dựng trước, các phiên có batchId khớp vào đúng đợt.
+        // Phiên chưa gán (batchId=null hoặc legacy) vẫn gom theo ngày+kênh.
+        function buildLiveGroups(sessions, batches = []) {
             const groups = [];
-            const byKey = new Map();
+            // Dựng card đợt thủ công trước (kể cả đợt rỗng)
+            for (const batch of batches) {
+                const batchGroup = { key: `batch:${batch.rawBatchId}`, type: 'batch', batch, sessions: [] };
+                groups.push(batchGroup);
+            }
+            // Gom phiên theo batch
             sessions.forEach(session => {
+                const batchId = session.batchId || null;
+                if (batchId) {
+                    const group = groups.find(g => g.key === `batch:${batchId}`);
+                    if (group) {
+                        group.sessions.push(session);
+                        return;
+                    }
+                }
+                // Fall back về nhóm theo ngày+kênh
                 const dateKey = liveGroupDateKey(session.startedAt || session.createdAt || session.lastStartedAt);
                 const username = String(session.tiktokUsername || '').toLowerCase();
                 const key = `${dateKey}|${username}`;
-                let group = byKey.get(key);
+                let group = groups.find(g => g.key === key);
                 if (!group) {
-                    group = { key, dateKey, username, sessions: [] };
-                    byKey.set(key, group);
+                    group = { key, type: 'date', dateKey, username, sessions: [] };
                     groups.push(group);
                 }
                 group.sessions.push(session);
             });
+            // Sắp xếp phiên bên trong mỗi nhóm
             groups.forEach(group => group.sessions.sort((a, b) => (Date.parse(a.startedAt || a.createdAt || 0) || 0) - (Date.parse(b.startedAt || b.createdAt || 0) || 0)));
             return groups;
         }
@@ -5098,7 +5016,8 @@
 
         function renderLiveGroup(group, index, forceExpand) {
             const ids = group.sessions.map(session => session.id);
-            const canPickGroup = group.sessions.every(session => session.source === 'legacy_history' || session.endedAt);
+            const isBatchGroup = group.type === 'batch';
+            const canPickGroup = group.sessions.length > 0 && group.sessions.every(session => session.source === 'legacy_history' || session.endedAt);
             const allWhole = ids.length > 0 && ids.every(id => isWholeSessionSelected(id));
             const expanded = !collapsedLiveGroups.has(group.key);
             const starts = group.sessions.map(session => Date.parse(session.startedAt || session.createdAt || 0) || 0).filter(Boolean);
@@ -5117,14 +5036,28 @@
             const children = expanded
                 ? `<div class="px-2 pb-2 pt-2 space-y-2">${group.sessions.map(session => renderLiveSessionCard(session, forceExpand)).join('')}</div>`
                 : '';
+            const titleText = isBatchGroup
+                ? `Đợt: ${escapeHtml(group.batch.name)}`
+                : `Phiên theo ngày ${escapeHtml(liveGroupClock(firstStart))}${group.username ? ' — @' + escapeHtml(group.username) : ''}`;
+            const titleBadge = isBatchGroup
+                ? `(${group.sessions.length} phiên)`
+                : `(${group.sessions.length} phiên)`;
+            const checkboxTitle = isBatchGroup ? 'Chọn cả đợt' : 'Chọn cả nhóm ngày';
+            const disabledCheckbox = group.sessions.length === 0 ? 'disabled' : '';
+            const batchActions = isBatchGroup && group.batch ? `
+                <div class="flex items-center gap-1 ml-2">
+                    <button onclick="createManualSession('${escapeJsString(group.batch.rawBatchId)}')" class="text-purple-600 px-2 py-1 bg-purple-50 rounded text-xs font-bold">+ Phiên mới</button>
+                    <button onclick="deleteBatch('${escapeJsString(group.batch.rawBatchId)}', '${escapeJsString(group.batch.name)}')" class="text-red-600 px-2 py-1 bg-red-50 rounded text-xs font-bold">Xóa</button>
+                </div>
+            ` : '';
             return `
                 <div class="border-2 border-purple-100 rounded-xl overflow-hidden bg-white">
                     <div class="flex items-start gap-2 px-3 py-2 bg-purple-50/70">
-                        <input type="checkbox" class="mt-1 accent-purple-600 w-4 h-4 ${canPickGroup ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" ${allWhole ? 'checked' : ''} ${canPickGroup ? '' : 'disabled'} title="Chọn cả đợt live" onchange="toggleLiveGroup(${index})">
-                        <button onclick="toggleLiveGroupExpand('${escapeJsString(group.key)}')" class="mt-0.5 text-gray-400 hover:text-purple-600 text-sm px-0.5" title="Mở/đóng các phiên của đợt">${expanded ? '▾' : '▸'}</button>
+                        <input type="checkbox" class="mt-1 accent-purple-600 w-4 h-4 ${canPickGroup ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}" ${allWhole ? 'checked' : ''} ${disabledCheckbox} ${canPickGroup ? '' : 'disabled'} title="${checkboxTitle}" onchange="toggleLiveGroup(${index})">
+                        <button onclick="toggleLiveGroupExpand('${escapeJsString(group.key)}')" class="mt-0.5 text-gray-400 hover:text-purple-600 text-sm px-0.5" title="Mở/đóng các phiên">${expanded ? '▾' : '▸'}</button>
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span class="font-black text-purple-700 text-sm">Đợt live ${escapeHtml(liveGroupClock(firstStart))}${group.username ? ' — @' + escapeHtml(group.username) : ''} (${group.sessions.length} phiên)</span>
+                                <span class="font-black text-purple-700 text-sm">${titleText} ${titleBadge}</span>
                                 <span class="text-[10px] text-gray-500">${escapeHtml(range)}${duration ? ' • ' + duration : ''}</span>
                             </div>
                             <div class="mt-1 flex flex-wrap gap-1 text-[10px]">
@@ -5132,6 +5065,7 @@
                                 <span class="rounded bg-white px-2 py-0.5 font-bold text-red-600">${escapeHtml(formatMoney(totals.revenue))}</span>
                             </div>
                         </div>
+                        ${batchActions}
                     </div>
                     ${children}
                 </div>`;
@@ -5183,6 +5117,9 @@
                         <button onclick="loadSessionOrdersToCurrentView('${safeSessionId}')" class="text-white px-3 py-1 bg-red-500 rounded text-xs font-bold">Load đơn</button>
                         <button onclick="deleteSession('${safeSessionId}', '${safeSessionName}')" class="text-red-600 px-2 py-1 bg-red-50 rounded text-xs font-bold">XOA</button>
                     `;
+
+                // Nút di chuyển phiên (ẩn với legacy và phiên không có đợt)
+                const moveBatchBtn = (!isLegacy && !isLive) ? `<button onclick="moveSessionToBatch('${safeSessionId}', '${escapeJsString(s.batchId || '')}')" class="text-purple-600 px-2 py-1 bg-purple-50 rounded text-xs font-bold">Di chuyển</button>` : '';
 
                 let lockNote = '';
                 if (isLive) lockNote = '<p class="pl-0 mt-1 text-[10px] text-amber-600">Đang live — kết thúc phiên trước khi gộp.</p>';
@@ -5240,7 +5177,7 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap justify-end gap-1 opacity-100 transition">
-                            ${viewBtn}${actionButtons}
+                            ${viewBtn}${actionButtons}${moveBatchBtn}
                         </div>
                     </div>
                 </div>`;
@@ -5365,6 +5302,195 @@
         };
 
         window.closeMergeModal = () => document.getElementById('merge-modal').classList.add('hidden');
+
+        // ── Batch handling ────────────────────────────────────────
+
+        window.openCreateBatchModal = async () => {
+            const name = prompt(currentLang === 'en' ? 'Batch name:' : 'Tên đợt:');
+            if (!name || !name.trim()) return;
+            const note = prompt(currentLang === 'en' ? 'Note (optional):' : 'Ghi chú (tùy chọn):') || '';
+            try {
+                const res = await fetch('/api/live-batches', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name.trim(), note: note.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert('Error: ' + (data.error || 'Create batch error'));
+                showLiveSessions();
+                alert(currentLang === 'en' ? 'Batch created' : 'Đợt đã tạo');
+            } catch (e) { alert('Error: ' + e.message); }
+        };
+
+        window.deleteBatch = async (batchId, batchName) => {
+            if (!confirm(currentLang === 'en'
+                ? `Delete batch "${batchName}"? All sessions inside will be detached.`
+                : `Xóa đợt "${batchName}"? Mọi phiên bên trong sẽ bị gỡ.`)) return;
+            try {
+                const res = await fetch('/api/live-batches/' + encodeURIComponent(batchId), { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) return alert('Error: ' + (data.error || 'Delete error'));
+                showLiveSessions();
+                alert(currentLang === 'en' ? 'Batch deleted' : 'Đợt đã xóa');
+            } catch (e) { alert('Error: ' + e.message); }
+        };
+
+        window.openCreateManualSessionModal = async () => {
+            const liveName = prompt(currentLang === 'en' ? 'Session name:' : 'Tên phiên:');
+            if (!liveName || !liveName.trim()) return;
+            const nowIso = new Date().toISOString();
+            const startedAt = prompt(currentLang === 'en' ? 'Started at (ISO):' : 'Bắt đầu lúc (ISO):', nowIso) || nowIso;
+            const batches = liveBatchesCache;
+            let options = '<option value="">-- ' + (currentLang === 'en' ? 'Select batch (optional)' : 'Chọn đợt (tùy chọn)') + ' --</option>';
+            batches.forEach(b => options += `<option value="${escapeJsString(b.rawBatchId)}">${escapeHtml(b.name)}</option>`);
+            const html = `
+                <div style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:51;display:flex;align-items:center;justify-content:center;">
+                    <div style="background:white;border-radius:12px;max-width:400px;width:90%;max-height:85vh;overflow:auto;">
+                        <div style="padding:20px 24px;">
+                            <h4 style="margin:0 0 12px 0;font-weight:600;color:#4b5563">${currentLang === 'en' ? 'Create manual session' : 'Tạo phiên thủ công'}</h4>
+                            <div style="margin-bottom:12px;">
+                                <label style="display:block;font-size:12px;font-weight:700;color:#6b7280;margin-bottom:4px;">${currentLang === 'en' ? 'Session name:' : 'Tên phiên:'}</label>
+                                <input id="manual-name" type="text" value="${escapeHtml(liveName)}" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;" readonly>
+                            </div>
+                            <div style="margin-bottom:12px;">
+                                <label style="display:block;font-size:12px;font-weight:700;color:#6b7280;margin-bottom:4px;">${currentLang === 'en' ? 'Started at:' : 'Bắt đầu lúc:'}</label>
+                                <input id="manual-started" type="text" value="${escapeHtml(startedAt)}" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;">
+                            </div>
+                            <div style="margin-bottom:12px;">
+                                <label style="display:block;font-size:12px;font-weight:700;color:#6b7280;margin-bottom:4px;">${currentLang === 'en' ? 'Batch:' : 'Đợt:'}</label>
+                                <select id="manual-batch" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;">${options}</select>
+                            </div>
+                        </div>
+                        <div style="padding:16px 24px;border-top:1px solid #e5e7eb;display:flex;gap:12px;justify:flex-end;">
+                            <button id="btn-cancel" style="padding:10px 16px;border:1px solid #d1d5db;border-radius:6px;background:white;font-size:14px;">${currentLang === 'en' ? 'Cancel' : 'Hủy'}</button>
+                            <button id="btn-create" style="padding:10px 16px;border-radius:6px;background:#7c3aed;color:white;font-size:14px;">${currentLang === 'en' ? 'Create' : 'Tạo'}</button>
+                        </div>
+                    </div>
+                </div>`;
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            const modal = div.firstElementChild;
+            const cancelBtn = modal.querySelector('#btn-cancel');
+            const createBtn = modal.querySelector('#btn-create');
+            const startedInput = modal.querySelector('#manual-started');
+            const batchSelect = modal.querySelector('#manual-batch');
+            document.body.appendChild(modal);
+            const close = () => modal.remove();
+            const onKey = (e) => { if (e.key === 'Escape') close(); };
+            const onClick = () => {
+                const batchId = batchSelect.value || null;
+                (async () => {
+                    try {
+                        const res = await fetch('/api/live-sessions/manual', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                liveName: liveName.trim(),
+                                startedAt: startedInput.value,
+                                batchId
+                            })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) return alert('Error: ' + (data.error || 'Create session error'));
+                        showLiveSessions();
+                        alert(currentLang === 'en' ? 'Session created' : 'Phiên đã tạo');
+                    } catch (e) { alert('Error: ' + e.message); }
+                    close();
+                })();
+            };
+            cancelBtn.onclick = close;
+            createBtn.onclick = onClick;
+            modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+            window.addEventListener('keydown', onKey);
+            createBtn.focus();
+        };
+
+        window.createManualSession = async (batchId) => {
+            const liveName = prompt(currentLang === 'en' ? 'Session name:' : 'Tên phiên:');
+            if (!liveName || !liveName.trim()) return;
+            const nowIso = new Date().toISOString();
+            const startedAt = prompt(currentLang === 'en' ? 'Started at (ISO):' : 'Bắt đầu lúc (ISO):', nowIso) || nowIso;
+            try {
+                const res = await fetch('/api/live-sessions/manual', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        liveName: liveName.trim(),
+                        startedAt,
+                        batchId: batchId || null
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) return alert('Error: ' + (data.error || 'Create session error'));
+                showLiveSessions();
+                alert(currentLang === 'en' ? 'Session created' : 'Phiên đã tạo');
+            } catch (e) { alert('Error: ' + e.message); }
+        };
+
+        window.moveSessionToBatch = async (sessionId, currentBatchId) => {
+            // Lấy session để có ownerUserId
+            const session = liveSessionsCache?.find(s => s.id === sessionId || s.rawSessionId === sessionId);
+            const ownerUserId = session?.ownerUserId || session?.userId || null;
+            // Lọc batches theo ownerUserId (chỉ hiện đợt thuộc về phiên)
+            const batches = ownerUserId ? liveBatchesCache.filter(b => b.ownerUserId === ownerUserId) : liveBatchesCache;
+            let options = '<option value="">-- ' + (currentLang === 'en' ? 'Select batch' : 'Chọn đợt') + ' --</option>';
+            batches.forEach(b => {
+                // Với admin, dùng b.id (scoped); với user thường, dùng b.rawBatchId
+                const batchIdValue = (session?.isAdminVisible || currentLang === 'en') ? b.id : b.rawBatchId;
+                options += `<option value="${escapeJsString(batchIdValue)}" ${b.rawBatchId === currentBatchId ? 'selected' : ''}>${escapeHtml(b.name)}</option>`;
+            });
+            options += `<option value="" ${!currentBatchId ? 'selected' : ''}>${currentLang === 'en' ? 'No batch (detach)' : 'Không đợt (gỡ)'}</option>`;
+            const html = `
+                <div style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:51;display:flex;align-items:center;justify-content:center;">
+                    <div style="background:white;border-radius:12px;max-width:400px;width:90%;max-height:85vh;overflow:auto;">
+                        <div style="padding:20px 24px;">
+                            <h4 style="margin:0 0 12px 0;font-weight:600;color:#4b5563">${currentLang === 'en' ? 'Move session to batch' : 'Chuyển phiên vào đợt'}</h4>
+                            <label style="display:block;font-size:12px;font-weight:700;color:#6b7280;margin-bottom:8px;">${currentLang === 'en' ? 'Batch:' : 'Đợt:'}</label>
+                            <select id="batch-select" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;">${options}</select>
+                            <p style="margin:12px 0 0 0;font-size:12px;color:#9ca3af;">${currentLang === 'en' ? 'Sessions without a batch will appear in "Phiên theo ngày" groups.' : 'Phiên không có đợt sẽ hiện trong nhóm "Phiên theo ngày".'}</p>
+                        </div>
+                        <div style="padding:16px 24px;border-top:1px solid #e5e7eb;display:flex;gap:12px;justify:flex-end;">
+                            <button id="btn-cancel" style="padding:10px 16px;border:1px solid #d1d5db;border-radius:6px;background:white;font-size:14px;">${currentLang === 'en' ? 'Cancel' : 'Hủy'}</button>
+                            <button id="btn-confirm" style="padding:10px 16px;border-radius:6px;background:#7c3aed;color:white;font-size:14px;">${currentLang === 'en' ? 'Move' : 'Chuyển'}</button>
+                        </div>
+                    </div>
+                </div>`;
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            const modal = div.firstElementChild;
+            const cancelBtn = modal.querySelector('#btn-cancel');
+            const confirmBtn = modal.querySelector('#btn-confirm');
+            const select = modal.querySelector('#batch-select');
+            document.body.appendChild(modal);
+            const close = () => {
+                modal.remove();
+                window.removeEventListener('keydown', onKey);
+            };
+            const onKey = (e) => { if (e.key === 'Escape') close(); };
+            // Chỉ dùng 1 handler cho cả click ngoài modal và nút Hủy/Chuyển
+            const handleSubmit = () => {
+                const batchId = select.value || null;
+                (async () => {
+                    try {
+                        const res = await fetch('/api/live-sessions/' + encodeURIComponent(sessionId) + '/batch', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ batchId })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) return alert('Error: ' + (data.error || 'Move error'));
+                        showLiveSessions();
+                        alert(currentLang === 'en' ? 'Session moved' : 'Phiên đã di chuyển');
+                    } catch (e) { alert('Error: ' + e.message); }
+                    close();
+                })();
+            };
+            cancelBtn.onclick = close;
+            confirmBtn.onclick = handleSubmit;
+            modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+            window.addEventListener('keydown', onKey);
+            confirmBtn.focus();
+        };
 
         window.loadMergedSessionToView = () => {
             if (!lastMergeData || !lastMergeData.savedSessionId) return;
@@ -5741,7 +5867,7 @@
             }
         });
 
-        window.submitAddOfflineCustomer = () => {
+        window.submitAddOfflineCustomer = async () => {
             const name = document.getElementById('offline-cust-name').value.trim();
             const tiktokRaw = document.getElementById('offline-cust-tiktok').value.trim();
             const product = document.getElementById('offline-cust-product').value.trim();
@@ -5755,6 +5881,10 @@
                 alert(currentLang === 'en' ? 'Please enter a valid price.' : 'Vui lòng nhập giá tiền hợp lệ.');
                 return;
             }
+            if (!loadedHistoryName && !currentLiveSessionId) {
+                alert('Hãy bắt đầu phiên Live hoặc mở một phiên trong Lịch sử Phiên Live trước khi thêm đơn khách.');
+                return;
+            }
 
             // Chuẩn hóa TikTok Username
             let username = normalizeTikTokUsername(tiktokRaw);
@@ -5763,15 +5893,18 @@
                 username = selectedOfflineCustomer?.tiktokUsername || `offline_${Date.now()}`;
             }
 
-            const isManual = (currentView === 'orders' || currentView === 'customers');
-            socket.emit('confirm-item', {
-                uniqueId: username,
-                nickname: name,
-                profilePictureUrl: selectedOfflineCustomer?.profilePictureUrl || '',
-                comment: product || (currentLang === 'en' ? 'Offline purchase' : 'Mua ngoài live'),
-                price: price,
-                isManual
-            });
+            const comment = product || (currentLang === 'en' ? 'Offline purchase' : 'Mua ngoài live');
+            if (loadedHistoryName) {
+                await mutateHistory('add', { username, customerName: name, text: comment, price });
+            } else {
+                sendLiveMutation('confirm-item', {
+                    uniqueId: username,
+                    nickname: name,
+                    profilePictureUrl: selectedOfflineCustomer?.profilePictureUrl || '',
+                    comment,
+                    price
+                });
+            }
 
             closeAddOfflineCustomerModal();
         };

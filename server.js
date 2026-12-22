@@ -12,6 +12,7 @@ const session = require('express-session');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 
+const { getDb, migrateFromJson, dbMigrateHistoryToSqlite } = require('./utils/db');
 const liveSessionStore = require('./utils/liveSessionStore');
 const liveSessionDateMerge = require('./utils/liveSessionDateMerge');
 const { normalizeMergeSelections } = liveSessionDateMerge;
@@ -169,7 +170,7 @@ app.get('/login', (req, res) => {
     if (DEV_SKIP_AUTH) {
         return res.redirect('/app');
     }
-    res.sendFile(path.join(__dirname, 'public', 'login.html'));
+    res.sendFile('login.html', { root: path.join(__dirname, 'public') });
 });
 
 app.get([
@@ -369,6 +370,88 @@ function isAdminOrSuperAdmin(user) {
     return role === 'admin' || role === 'super_admin';
 }
 
+// POST /api/live-batches — Tạo đợt mới
+app.post('/api/live-batches', requireApiAuth, async (req, res) => {
+    try {
+        const user = req.session.user;
+        const { name, note } = req.body;
+        if (!name || !name.trim()) return res.status(400).json({ error: 'Tên đợt không được để trống' });
+        const batch = await liveSessionStore.createBatch(user.uid, { name, note });
+        console.log(`>>> Đã tạo đợt "${batch.name}" (id: ${batch.id}) bởi user ${user.uid}`);
+        res.json({ success: true, batch });
+    } catch (error) {
+        console.error('Lỗi tạo đợt:', error);
+        res.status(error.status || 400).json({ error: error.message });
+    }
+});
+
+// DELETE /api/live-batches/:batchId — Xóa đợt (gỡ batchId khỏi phiên thuộc về)
+app.delete('/api/live-batches/:batchId', requireApiAuth, async (req, res) => {
+    try {
+        const user = req.session.user;
+        const parsed = parseBatchRef(req.params.batchId, user);
+        if (!parsed) return res.status(400).json({ error: 'ID đợt không hợp lệ' });
+        const deleted = await liveSessionStore.deleteBatch(parsed.ownerUserId, parsed.rawBatchId);
+        if (!deleted) return res.status(404).json({ error: 'Không tìm thấy đợt' });
+        console.log(`>>> Đã xóa đợt ${parsed.rawBatchId} bởi user ${user.uid}`);
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Lỗi xóa đợt:', error);
+        res.status(error.status || 500).json({ error: error.message });
+    }
+});
+
+// POST /api/live-sessions/manual — Tạo phiên thủ công (đã đóng)
+app.post('/api/live-sessions/manual', requireApiAuth, async (req, res) => {
+    try {
+        const user = req.session.user;
+        const { liveName, startedAt, batchId } = req.body;
+        if (!liveName || !liveName.trim()) return res.status(400).json({ error: 'Tên phiên không được để trống' });
+        // Parse/validate batchId
+        let targetBatchId = null;
+        if (batchId) {
+            const parsed = parseBatchRef(batchId, user);
+            if (!parsed) return res.status(400).json({ error: 'ID đợt không hợp lệ' });
+            if (parsed.ownerUserId !== user.uid) return res.status(400).json({ error: 'Không thể dùng đợt của người khác' });
+            targetBatchId = parsed.rawBatchId;
+        }
+        const session = await liveSessionStore.createManualSession(user.uid, { liveName, startedAt, batchId: targetBatchId });
+        console.log(`>>> Đã tạo phiên thủ công "${session.liveName}" (id: ${session.id}) bởi user ${user.uid}`);
+        res.json({ success: true, session });
+    } catch (error) {
+        console.error('Lỗi tạo phiên thủ công:', error);
+        res.status(error.status || 400).json({ error: error.message });
+    }
+});
+
+// PATCH /api/live-sessions/:sessionId/batch — Di chuyển phiên vào đợt
+app.patch('/api/live-sessions/:sessionId/batch', requireApiAuth, async (req, res) => {
+    try {
+        const user = req.session.user;
+        const sessionId = req.params.sessionId;
+        // Kiểm tra legacy trước getVisibleStoredLiveSession để trả 400 rõ ràng
+        if (String(sessionId || '').startsWith('legacy:')) return res.status(400).json({ error: 'Không thể di chuyển phiên lịch sử cũ' });
+        const stored = getVisibleStoredLiveSession(user, sessionId);
+        if (!stored) return res.status(404).json({ error: 'Không tìm thấy phiên' });
+        const { batchId } = req.body;
+        let targetBatchId = null;
+        if (batchId !== null && batchId !== undefined) {
+            const parsed = parseBatchRef(batchId, user);
+            if (!parsed) return res.status(400).json({ error: 'ID đợt không hợp lệ' });
+            // Kiểm tra quyền: admin có thể move phiên của user khác nhưng phải dùng đợt của chính họ
+            if (parsed.ownerUserId !== stored.ownerUserId && !isAdminOrSuperAdmin(user)) return res.status(400).json({ error: 'Không có quyền dùng đợt này' });
+            if (parsed.ownerUserId !== stored.ownerUserId && isAdminOrSuperAdmin(user)) return res.status(400).json({ error: 'Admin không thể dùng đợt của người khác để gán cho phiên' });
+            targetBatchId = parsed.rawBatchId;
+        }
+        const updated = await liveSessionStore.moveSessionToBatch(stored.ownerUserId, stored.rawSessionId || stored.id, targetBatchId);
+        console.log(`>>> Đã di chuyển phiên ${stored.rawSessionId} vào đợt ${targetBatchId || 'null'} bởi user ${user.uid}`);
+        res.json({ success: true, session: { batchId: updated.batchId } });
+    } catch (error) {
+        console.error('Lỗi di chuyển phiên:', error);
+        res.status(error.status || 500).json({ error: error.message });
+    }
+});
+
 function buildScopedLiveSessionId(ownerUserId, sessionId) {
     return `user:${encodeURIComponent(ownerUserId)}:${sessionId}`;
 }
@@ -380,6 +463,19 @@ function parseScopedLiveSessionId(sessionId) {
         ownerUserId: decodeURIComponent(match[1]),
         sessionId: match[2]
     };
+}
+
+function buildScopedBatchId(ownerUserId, batchId) {
+    return `user:${encodeURIComponent(ownerUserId)}:${batchId}`;
+}
+
+function parseBatchRef(value, currentUser) {
+    if (typeof value !== 'string') return null;
+    const match = value.match(/^user:([^:]+):(.+)$/);
+    if (!match) return { ownerUserId: currentUser.uid, rawBatchId: value };
+    const ownerUserId = decodeURIComponent(match[1]);
+    if (ownerUserId !== currentUser.uid && !isAdminOrSuperAdmin(currentUser)) return null;
+    return { ownerUserId, rawBatchId: match[2] };
 }
 
 function readAllStoredLiveSessions() {
@@ -443,7 +539,9 @@ function formatVisibleLiveSession(session, currentUser, includeOwnerScope = fals
         rawSessionId,
         ownerUserId,
         isAdminVisible: ownerUserId !== currentUser.uid,
-        source: session.type === 'merged_session' ? 'merged_session' : 'live_session'
+        source: session.type === 'merged_session' ? 'merged_session' : 'live_session',
+        batchId: session.batchId || null,
+        manual: Boolean(session.manual)
     };
 }
 
@@ -595,7 +693,9 @@ app.get('/api/live-sessions', requireApiAuth, (req, res) => {
                 days: dayInfo.days,
                 // Từng đợt live (segment) kèm giờ và tổng, để tách/gộp theo đợt.
                 runs: liveSessionDateMerge.buildSessionRuns(s),
-                hasUnknownDate: dayInfo.hasUnknownDate
+                hasUnknownDate: dayInfo.hasUnknownDate,
+                batchId: s.batchId || null,
+                manual: Boolean(s.manual)
             };
         });
         const legacyList = readLegacyHistorySessions(userId, {
@@ -603,13 +703,54 @@ app.get('/api/live-sessions', requireApiAuth, (req, res) => {
             includeAllUserLegacy: isAdminOrSuperAdmin(user),
             includeOwnerScope: isAdminOrSuperAdmin(user)
         });
+        // Lấy batches của user (hoặc admin xem tất cả)
+        let batches = [];
+        if (isAdminOrSuperAdmin(user)) {
+            const allFiles = fs.existsSync(LIVE_SESSIONS_DIR) ? fs.readdirSync(LIVE_SESSIONS_DIR).filter(f => f.endsWith('.json')) : [];
+            const ownerBatches = [];
+            for (const fileName of allFiles) {
+                const ownerUid = fileName.replace(/\.json$/i, '');
+                try {
+                    const record = JSON.parse(fs.readFileSync(path.join(LIVE_SESSIONS_DIR, fileName), 'utf8'));
+                    if (Array.isArray(record.batches)) {
+                        for (const b of record.batches) {
+                            ownerBatches.push({
+                                id: buildScopedBatchId(ownerUid, b.id),
+                                rawBatchId: b.id,
+                                ownerUserId: ownerUid,
+                                isAdminVisible: ownerUid !== user.uid,
+                                name: b.name,
+                                note: b.note,
+                                createdAt: b.createdAt,
+                                updatedAt: b.updatedAt
+                            });
+                        }
+                    }
+                } catch (_) { }
+            }
+            batches = ownerBatches;
+        } else {
+            const record = liveSessionStore.readRecord(user.uid);
+            if (Array.isArray(record.batches)) {
+                batches = record.batches.map(b => ({
+                    id: buildScopedBatchId(user.uid, b.id),
+                    rawBatchId: b.id,
+                    ownerUserId: user.uid,
+                    isAdminVisible: false,
+                    name: b.name,
+                    note: b.note,
+                    createdAt: b.createdAt,
+                    updatedAt: b.updatedAt
+                }));
+            }
+        }
         const combinedList = [...list, ...legacyList].sort((a, b) => {
             const left = Date.parse(a.lastStartedAt || a.createdAt || a.startedAt || 0) || 0;
             const right = Date.parse(b.lastStartedAt || b.createdAt || b.startedAt || 0) || 0;
             return right - left;
         });
         console.log(`>>> /api/live-sessions uid=${userId} stored=${list.length} legacy=${legacyList.length} total=${combinedList.length}`);
-        res.json({ sessions: combinedList });
+        res.json({ sessions: combinedList, batches });
     } catch (error) {
         console.error('Lỗi lấy danh sách phiên live:', error);
         res.status(500).json({ error: 'Lỗi server', detail: error.message });
@@ -828,6 +969,10 @@ app.post('/api/live-sessions/merged', requireApiAuth, async (req, res) => {
                         orders: freshPlan.mergedOrders,
                         summary: liveSessionStore.calculateSessionSummary(freshPlan.mergedOrders)
                     };
+                    // Kế thừa batchId nếu tất cả nguồn (không legacy) đều có cùng batchId khác null
+                    const nonLegacyEntries = freshPlan.entries.filter(e => !e.isLegacy);
+                    const batchIds = [...new Set(nonLegacyEntries.map(e => e.session.batchId ?? null))];
+                    if (nonLegacyEntries.length > 0 && batchIds.length === 1 && batchIds[0] !== null) mergedSession.batchId = batchIds[0];
                     sessions.unshift(mergedSession);
 
                     await liveSessionStore.writeUserSessions(freshPlan.ownerUserId, sessions, { expectedRevision: record.revision });
@@ -861,6 +1006,9 @@ app.post('/api/live-sessions/merged', requireApiAuth, async (req, res) => {
 
         const now = new Date();
         const liveName = `Phiên gộp ${now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}`;
+        // Kế thừa batchId nếu tất cả nguồn có cùng 1 batch khác null (không filter falsy trước)
+        const batchIds = [...new Set(result.selectedSessions.map(s => s.batchId ?? null))];
+        const batchId = batchIds.length === 1 && batchIds[0] !== null ? batchIds[0] : null;
         const newSession = await liveSessionStore.createLiveSession(user.uid, {
             type: 'merged_session',
             liveName,
@@ -869,7 +1017,8 @@ app.post('/api/live-sessions/merged', requireApiAuth, async (req, res) => {
             endedAt: now.toISOString(),
             sourceSessionIds: sessionIds,
             orders: result.mergedOrders,
-            summary: result.summary
+            summary: result.summary,
+            batchId
         });
 
         // ── DỌN DẸP PHIÊN NGUỒN SAU KHI GỘP THÀNH CÔNG ───────────────────────
@@ -1061,14 +1210,14 @@ app.delete('/api/live-sessions/:sessionId', requireApiAuth, async (req, res) => 
 });
 
 // PATCH /api/live-sessions/:sessionId/name — Đổi tên phiên live
-app.patch('/api/live-sessions/:sessionId/name', requireApiAuth, (req, res) => {
+app.patch('/api/live-sessions/:sessionId/name', requireApiAuth, async (req, res) => {
     try {
         const user = req.session.user;
         const { newName } = req.body;
         if (!newName || !newName.trim()) {
             return res.status(400).json({ error: 'Tên phiên không được để trống' });
         }
-        const success = liveSessionStore.renameLiveSession(user.uid, req.params.sessionId, newName.trim());
+        const success = await liveSessionStore.renameLiveSession(user.uid, req.params.sessionId, newName.trim());
         if (!success) {
             return res.status(404).json({ error: 'Không tìm thấy phiên live hoặc không có quyền đổi tên' });
         }
@@ -1518,29 +1667,29 @@ app.get('/admin', (req, res) => {
             <p>Tài khoản của bạn không có quyền vào trang Admin.</p>
             <a href="/app" style="color:#3b82f6;">← Quay về trang chính</a></div></body></html>`);
     }
-    res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+    res.sendFile('admin.html', { root: path.join(__dirname, 'public') });
 });
 
 app.use('/api/admin', adminRoutes);
 app.use('/api/debts', debtRoutes);
 app.use('/api/creditor-debts', creditorDebtRoutes);
 app.get('/app', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'app.html'));
+    res.sendFile('app.html', { root: path.join(__dirname, 'public') });
 });
 app.get('/settings', (_req, res) => {
     res.redirect(302, '/settings/appearance');
 });
 app.get(['/settings/appearance', '/settings/connection', '/settings/data'], (_req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'app.html'));
+    res.sendFile('app.html', { root: path.join(__dirname, 'public') });
 });
 app.get('/pricing', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'pricing.html'));
+    res.sendFile('pricing.html', { root: path.join(__dirname, 'public') });
 });
 app.get('/demo', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'demo.html'));
+    res.sendFile('demo.html', { root: path.join(__dirname, 'public') });
 });
 app.get('/contact', (_req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'contact.html'));
+    res.sendFile('contact.html', { root: path.join(__dirname, 'public') });
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -1655,29 +1804,6 @@ function getSessionFileName(userId, broadcasterId, sessionId) {
     return todayFile;
 }
 
-function resetLiveRuntime(userId) {
-    const runtime = liveRuntimeByUser.get(userId);
-    if (!runtime) return;
-    if (runtime.gracePeriodTimer) {
-        clearTimeout(runtime.gracePeriodTimer);
-    }
-    if (runtime.tiktokConnection) {
-        try { runtime.tiktokConnection.disconnect(); } catch (e) {}
-    }
-    runtime.tiktokConnection = null;
-    runtime.confirmedOrders = {};
-    runtime.manualConfirmedOrders = {};
-    runtime.activeLoadedSessionId = null;
-    runtime.historyLoadedSessionId = null;
-    runtime.currentBroadcasterId = '';
-    runtime.sessionId = null;
-    runtime.sessionStartedAt = null;
-    runtime.gracePeriodTimer = null;
-    runtime.processedMsgIds.clear();
-    runtime.chatBufferByBroadcaster.clear();
-    runtime.sockets.clear();
-    liveRuntimeByUser.delete(userId);
-}
 
 function saveSessionDataForUser(userId, runtime = getLiveRuntime(userId), meta) {
     runtime.confirmedOrders = sanitizeConfirmedOrders(runtime.confirmedOrders);
@@ -2812,7 +2938,8 @@ function mergeVisibleLiveSessionsWithLegacy(currentUser, sessionIds, options = {
             tiktokUsername: s.tiktokUsername,
             startedAt: s.startedAt,
             summary: s.summary,
-            source: s.source || 'live_session'
+            source: s.source || 'live_session',
+            batchId: s.batchId || null
         })),
         summary: {
             totalSessions: selected.length,
@@ -3252,7 +3379,6 @@ function buildOverviewDataset(currentUser, range) {
 
     const topCustomerMap = {};
     const hourlyMap = {};
-    const productMap = {};
 
     data.forEach(row => {
         const customerKey = row.customerUsername || row.customer || 'unknown';
@@ -3267,13 +3393,6 @@ function buildOverviewDataset(currentUser, range) {
         topCustomerMap[customerKey].orders += 1;
         topCustomerMap[customerKey].revenue += Number(row.value || 0);
 
-        // Top products
-        const productKey = String(row.productName || row.product || 'unknown').trim();
-        if (!productMap[productKey]) {
-            productMap[productKey] = { name: productKey, qty: 0, revenue: 0 };
-        }
-        productMap[productKey].qty += Number(row.quantity || 1);
-        productMap[productKey].revenue += Number(row.value || 0);
 
         // Hourly stats
         let hour = null;
@@ -3305,10 +3424,6 @@ function buildOverviewDataset(currentUser, range) {
         }
     }
 
-    // Build top products array
-    const topProducts = Object.values(productMap)
-        .sort((a, b) => b.qty - a.qty)
-        .slice(0, 5);
 
     // First-order date per customer, computed from the available JSON/legacy rows
     // (SQLite is only a derived mirror now, so do not depend on it here).
@@ -3476,8 +3591,6 @@ function toExcelXml(rows) {
  </Worksheet>
 </Workbook>`;
 }
-
-const { getDb, migrateFromJson, dbMigrateHistoryToSqlite, dbInsertOrder, dbGetOrdersByUserAndDateRange, dbGetAllUserOrders } = require('./utils/db');
 
 // Initialize DB and Migrate
 getDb();
@@ -3946,7 +4059,7 @@ const liveContext = {
     get tiktokSignApiKey() { return tiktokSignApiKey; },
     set tiktokSignApiKey(v) { tiktokSignApiKey = v; },
     // Event do handler inline phía trên đảm nhận — liveHandler không đăng ký lại
-    skipSocketEvents: ['start-live', 'reprint-item', 'reprint-total', 'confirm-item', 'replace-confirmed-orders', 'delete-item', 'edit-item', 'edit-item-price', 'delete-customer'],
+    skipSocketEvents: ['start-live', 'stop-live', 'restore-live-session', 'load-session-orders', 'update-settings', 'get-chat-buffer', 'get-history-list', 'load-history-file', 'reprint-item', 'reprint-total', 'confirm-item', 'replace-confirmed-orders', 'delete-item', 'edit-item', 'edit-item-price', 'delete-customer'],
 };
 setupLiveHandler(io, liveContext);
 

@@ -73,8 +73,8 @@
                         <button class="menu-item menu-sub-item w-full text-left" data-view="customers" data-tooltip="Khách hàng"><span class="nav-key"><img src="/icons/users.svg" alt=""></span><span class="menu-label min-w-0 truncate" data-i18n="menu.customers">Khách hàng</span></button>
                     </div>
                 </div>
-                <button class="menu-item w-full text-left" data-view="quotes" data-tooltip="Báo giá"><span class="nav-key"><img src="/icons/receipt-text.svg" alt=""></span><span class="menu-label min-w-0 truncate" data-i18n="menu.quotes">Báo giá</span> <span id="quote-count" aria-label="Số báo giá chờ gửi"></span></button>
-                <button class="menu-item w-full text-left" data-view="zalo-inbox" data-tooltip="Zalo tự động"><span class="nav-key"><img src="/icons/receipt-text.svg" alt=""></span><span class="menu-label min-w-0 truncate">Zalo tự động</span></button>
+                <button class="menu-item hidden w-full text-left" hidden data-view="quotes" data-tooltip="Báo giá"><span class="nav-key"><img src="/icons/receipt-text.svg" alt=""></span><span class="menu-label min-w-0 truncate" data-i18n="menu.quotes">Báo giá</span> <span id="quote-count" aria-label="Số báo giá chờ gửi"></span></button>
+                <button class="menu-item hidden w-full text-left" hidden data-view="zalo-inbox" data-tooltip="Zalo tự động"><span class="nav-key"><img src="/icons/receipt-text.svg" alt=""></span><span class="menu-label min-w-0 truncate">Zalo tự động</span></button>
                 <div class="menu-group">
                     <button id="menu-settings-group-toggle" type="button" class="menu-item menu-group-toggle w-full text-left flex items-center justify-between" data-tooltip="Cài đặt" aria-expanded="false">
                         <div class="flex min-w-0 flex-1 items-center gap-2 truncate">
@@ -329,17 +329,6 @@
                             <div class="live-orders-grid" data-current-orders-grid></div>
                         </section>
                     </div>
-
-                    <section id="section-comments-legacy" class="dashboard-section panel overflow-hidden" hidden>
-                        <div class="p-4 border-b bg-gray-50 flex items-center justify-between">
-                            <div>
-                                <h3 class="font-black text-xl" data-i18n="comments.title">Luồng bình luận</h3>
-                                <p class="text-xs text-gray-500">Theo dõi comment mới nhất và chốt nhanh từng khách.</p>
-                            </div>
-                            <span class="live-count-pill">0 items</span>
-                        </div>
-                        <div class="max-h-[420px] overflow-y-auto p-3 space-y-2 bg-white"></div>
-                    </section>
 
                     <section id="section-orders" class="dashboard-section panel overflow-hidden" hidden>
                         <div class="p-4 border-b bg-gray-50">
@@ -770,7 +759,7 @@
                         <div class="customers-layout grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4">
                             <div class="customers-list panel overflow-hidden">
                                 <div class="p-4 border-b bg-gray-50">
-                                    <input id="customer-search" type="search" aria-label="Tìm khách hàng" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Tìm theo tên, TikTok username, số điện thoại">
+                                    <input id="customer-search" type="search" autocomplete="off" aria-label="Tìm khách hàng" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Tìm theo tên, TikTok username, số điện thoại">
                                 </div>
                                 <div class="overflow-x-auto">
                                     <table class="customers-table w-full text-sm" role="table" aria-label="Danh sách khách hàng">
@@ -799,7 +788,7 @@
                                         <h3 id="customer-form-title" class="font-black text-xl">Thêm khách hàng</h3>
                                         <p id="customer-form-status" class="text-xs text-gray-400 mt-1" role="status" aria-live="polite"></p>
                                     </div>
-                                    <button type="button" class="customer-form-close" onclick="closeCustomerEditor()" aria-label="Đóng form khách hàng">Đóng</button>button>
+                                    <button type="button" class="customer-form-close" onclick="closeCustomerEditor()" aria-label="Đóng form khách hàng">Đóng</button>
                                 </div>
 
                                 <!-- Nhập tự động -->
@@ -1242,7 +1231,7 @@
                                             <p data-i18n="settings.apiKeyDesc">Khóa bảo mật để đồng bộ với hệ thống TikTok.</p>
                                             <div class="settings-input-wrap">
                                                 <span>⌁</span>
-                                                <input type="password" id="tiktok-api-key" placeholder="Nhập API key tại đây...">
+                                                <input type="password" id="tiktok-api-key" autocomplete="new-password" placeholder="Nhập API key tại đây...">
                                             </div>
                                         </div>
                                     </div>
@@ -1305,7 +1294,7 @@
         <button type="button" class="mobile-nav-item" data-view="orders"><span><img src="/icons/receipt-text.svg" alt=""></span><span data-i18n="menu.orders">Đơn hàng</span></button>
         <button type="button" class="mobile-nav-item" data-view="delivery"><span><img src="/icons/delivery.svg" alt=""></span><span data-i18n="menu.delivery">Đi Đơn</span></button>
         <button type="button" class="mobile-nav-item" data-view="customers"><span><img src="/icons/users.svg" alt=""></span><span data-i18n="menu.customers">Khách hàng</span></button>
-        <button type="button" class="mobile-nav-item" data-view="quotes"><span><img src="/icons/receipt-text.svg" alt=""></span><span data-i18n="menu.quotes">Báo giá</span></button>
+        <button type="button" class="mobile-nav-item hidden" hidden data-view="quotes"><span><img src="/icons/receipt-text.svg" alt=""></span><span data-i18n="menu.quotes">Báo giá</span></button>
         <button type="button" class="mobile-nav-item" data-view="settings"><span><img src="/icons/settings.svg" alt=""></span><span data-i18n="menu.settings">Cài đặt</span></button>
     </nav>
 
@@ -1326,12 +1315,17 @@
             <div class="p-4 border-b flex justify-between items-center bg-purple-50 rounded-t-xl">
                 <h3 class="font-bold text-lg text-purple-800" data-i18n="sessions.title">Lịch sử Phiên Live</h3>
                 <div class="flex items-center gap-2">
+                    <button onclick="openCreateBatchModal()" class="bg-purple-600 text-white px-3 py-1.5 rounded text-xs font-bold">+ Đợt mới</button>
+                    <button onclick="openCreateManualSessionModal()" class="bg-purple-600 text-white px-3 py-1.5 rounded text-xs font-bold">+ Phiên mới</button>
                     <button onclick="mergeSelectedSessions()" id="btn-merge" class="bg-purple-600 text-white px-3 py-1.5 rounded text-xs font-bold hidden">
                         <span data-i18n="sessions.merge">Gộp phiên đã chọn</span> (<span id="merge-count">0</span>)
                     </button>
                     <button onclick="exportSelectedSessionsExcel()" id="btn-export-selected" class="bg-emerald-600 text-white px-3 py-1.5 rounded text-xs font-bold hidden">Xuất Excel đi đơn</button>
                     <button onclick="closeLiveSessions()" class="text-gray-500 hover:text-black text-xl">✕</button>
                 </div>
+            </div>
+            <div class="px-4 pt-3">
+                <input id="live-sessions-search" type="text" oninput="filterLiveSessions(this.value)" placeholder="Tìm theo tên phiên, @user hoặc ngày (YYYY-MM-DD)..." class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200">
             </div>
             <div id="live-sessions-list" class="overflow-y-auto p-4 space-y-2 flex-1"></div>
         </div>
@@ -1486,9 +1480,9 @@
                 if (!text) return;
                 if (!Number.isNaN(price) && price >= 0) {
                     const uname = typeof normalizeTikTokUsername === 'function' ? normalizeTikTokUsername(state.username) : state.username;
-                    const ordersSection = document.getElementById('section-orders');
-                    const isManual = ordersSection && !ordersSection.hasAttribute('hidden');
-                    socket.emit('edit-item', { username: uname, itemId: state.itemId, text, price, isManual });
+                    // History edits go through the versioned REST path; live edits need requestId + sessionId.
+                    if (window.isHistoryOrdersView?.()) mutateHistory('edit', { username: uname, itemId: state.itemId, text, price });
+                    else sendLiveMutation('edit-item', { username: uname, itemId: state.itemId, text, price });
                 }
                 closeEditItemModal();
             };

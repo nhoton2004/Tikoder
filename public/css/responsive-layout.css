@@ -412,8 +412,8 @@
     }
 }
 
-/* Tablet (768px to 1023px) */
-@media (min-width: 768px) and (max-width: 1023px) {
+/* Tablet (768px to 980px) */
+@media (min-width: 768px) and (max-width: 980px) {
     #app-sidebar:not(.open) {
         width: 72px !important;
     }

@@ -6,21 +6,9 @@ const { normalizeDisplayName, normalizeDisplayText } = require('./displayName');
 
 const TEMPLATE_DIR = path.join(__dirname, '..', 'templates');
 const TEMPLATE_FILE = path.join(TEMPLATE_DIR, 'collect_fee_partial_delivery_mass_order_creation_template_vn.xlsx');
-const ORDER_SHEET_NAME = 'Tạo đơn (địa chỉ cũ)';
-const REQUIRED_ADDRESS_FIELDS = ['phone', 'province', 'district', 'ward', 'addressDetail'];
 
 const SPX_PROVINCES = [
     "AN GIANG","BÀ RỊA - VŨNG TÀU","BẮC GIANG","BẮC KẠN","BẠC LIÊU","BẮC NINH","BẾN TRE","BÌNH ĐỊNH","BÌNH DƯƠNG","BÌNH PHƯỚC","BÌNH THUẬN","CÀ MAU","CẦN THƠ","CAO BẰNG","ĐÀ NẴNG","ĐẮK LẮK","ĐẮK NÔNG","ĐIỆN BIÊN","ĐỒNG NAI","ĐỒNG THÁP","GIA LAI","HÀ GIANG","HÀ NAM","HÀ NỘI","HÀ TĨNH","HẢI DƯƠNG","HẢI PHÒNG","HẬU GIANG","HÒA BÌNH","HƯNG YÊN","KHÁNH HÒA","KIÊN GIANG","KON TUM","LAI CHÂU","LÂM ĐỒNG","LẠNG SƠN","LÀO CAI","LONG AN","NAM ĐỊNH","NGHỆ AN","NINH BÌNH","NINH THUẬN","PHÚ THỌ","PHÚ YÊN","QUẢNG BÌNH","QUẢNG NAM","QUẢNG NGÃI","QUẢNG NINH","QUẢNG TRỊ","SÓC TRĂNG","SƠN LA","TÂY NINH","THÁI BÌNH","THÁI NGUYÊN","THANH HÓA","THỪA THIÊN HUẾ","TIỀN GIANG","TP. HỒ CHÍ MINH","TRÀ VINH","TUYÊN QUANG","VĨNH LONG","VĨNH PHÚC","YÊN BÁI"
-];
-
-const SPX_NEW_STATES = [
-    'Tỉnh Lạng Sơn', 'Tỉnh Ninh Bình', 'Tỉnh Đồng Tháp', 'Tỉnh Tây Ninh', 'Thành phố Hà Nội', 
-    'Tỉnh Cà Mau', 'Thành phố Hải Phòng', 'Tỉnh Phú Thọ', 'Tỉnh Gia Lai', 'Tỉnh Tuyên Quang', 
-    'Tỉnh Lai Châu', 'Tỉnh Quảng Ngãi', 'Tỉnh Lâm Đồng', 'Tỉnh Thanh Hóa', 'Tỉnh Khánh Hòa', 
-    'Tỉnh Hà Tĩnh', 'Thành phố Hồ Chí Minh', 'Thành phố Cần Thơ', 'Tỉnh Hưng Yên', 'Tỉnh Đắk Lắk', 
-    'Tỉnh Quảng Ninh', 'Tỉnh Vĩnh Long', 'Tỉnh Đồng Nai', 'Thành phố Huế', 'Tỉnh Lào Cai', 
-    'Tỉnh Sơn La', 'Tỉnh Thái Nguyên', 'Tỉnh Quảng Trị', 'Tỉnh Cao Bằng', 'Tỉnh Điện Biên', 
-    'Tỉnh Bắc Ninh', 'Tỉnh Nghệ An', 'Tỉnh An Giang', 'Thành phố Đà Nẵng'
 ];
 
 function removeVietnameseTones(str) {
@@ -640,6 +628,5 @@ module.exports = {
     exportDeliveryExcel,
     groupOrdersByCustomer,
     normalizeOrders,
-    TEMPLATE_FILE,
-    ORDER_SHEET_NAME
+    TEMPLATE_FILE
 };
