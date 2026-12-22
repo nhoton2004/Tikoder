@@ -802,7 +802,7 @@
                 <article class="live-order-card${cardPrintedClass}" data-username="${escapeHtml(username)}">
                     <div class="live-order-card-head">
                         <div class="flex items-center gap-2 mr-1">
-                            <input type="checkbox" class="order-select-checkbox rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer" 
+                            <input type="checkbox" aria-label="Chọn đơn khách hàng" class="order-select-checkbox rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer" 
                                    data-username="${escapeHtml(username)}" ${isChecked} 
                                    onclick="toggleOrderSelect(event, ${usernameArg})">
                         </div>
@@ -1221,12 +1221,12 @@
                 if (ordersTrendEl && prevOrders > 0) {
                     const diffText = comparison.ordersDiff > 0 ? `+${ordersPct.toFixed(0)}%` : `${ordersPct.toFixed(0)}%`;
                     ordersTrendEl.textContent = diffText;
-                    ordersTrendEl.className = `text-[11px] font-black ${comparison.ordersDiff > 0 ? 'text-emerald-600' : comparison.ordersDiff < 0 ? 'text-rose-600' : 'text-gray-400'}`;
+                    ordersTrendEl.className = `text-xs font-black ${comparison.ordersDiff > 0 ? 'text-emerald-600' : comparison.ordersDiff < 0 ? 'text-rose-600' : 'text-gray-400'}`;
                 }
                 if (revenueTrendEl && prevRev > 0) {
                     const diffText = comparison.revenueDiff > 0 ? `+${revenuePct.toFixed(0)}%` : `${revenuePct.toFixed(0)}%`;
                     revenueTrendEl.textContent = diffText;
-                    revenueTrendEl.className = `text-[11px] font-black ${comparison.revenueDiff > 0 ? 'text-emerald-600' : comparison.revenueDiff < 0 ? 'text-rose-600' : 'text-gray-400'}`;
+                    revenueTrendEl.className = `text-xs font-black ${comparison.revenueDiff > 0 ? 'text-emerald-600' : comparison.revenueDiff < 0 ? 'text-rose-600' : 'text-gray-400'}`;
                 }
             }
 
@@ -1441,11 +1441,14 @@
                         const value = Number(d[metric] || 0);
                         const height = Math.max(6, Math.round((value / maxValue) * 100));
                         const label = (metric === 'revenue' || d.hour !== undefined) ? formatMoney(value) : value;
-                        const dateLabel = d.hour !== undefined ? `${d.hour}h` : d.date.slice(5);
+                        const rawLabel = d.hour !== undefined ? `${d.hour}h` : d.date.slice(5);
+                        const step = data.length > 20 ? 3 : (data.length > 12 ? 2 : 1);
+                        const idx = data.indexOf(d);
+                        const showLabel = idx % step === 0 || idx === data.length - 1;
                         return `
                             <div class="overview-bar" title="${d.hour !== undefined ? d.hour + 'h' : d.date}: ${label}">
                                 <div class="overview-bar-value" style="height:${height}%"></div>
-                                <span class="text-[9px]">${dateLabel}</span>
+                                ${showLabel ? `<span class="text-xs">${rawLabel}</span>` : '<span class="overview-bar-spacer" aria-hidden="true"></span>'}
                             </div>
                         `;
                     }).join('')}
@@ -1484,7 +1487,7 @@
                     <td class="py-2 customer-display-name" title="${escapeHtml(customerName)}">${escapeHtml(customerName || '—')}</td>
                     <td class="py-2">${formatFullDateTime(r.date, r.time)}</td>
                     <td class="py-2">${formatMoney(Number(r.value || 0))}</td>
-                    <td class="py-2"><span class="px-2 py-1 rounded text-[10px] font-bold ${r.status === 'done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.status === 'done' ? (currentLang === 'en' ? 'Done' : 'Đã chốt') : (currentLang === 'en' ? 'Pending' : 'Chờ chốt')}</span></td>
+                    <td class="py-2"><span class="px-2 py-1 rounded text-xs font-bold ${r.status === 'done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.status === 'done' ? (currentLang === 'en' ? 'Done' : 'Đã chốt') : (currentLang === 'en' ? 'Pending' : 'Chờ chốt')}</span></td>
                 </tr>
             `;
             }).join('');
@@ -1495,11 +1498,11 @@
                     <div class="overview-order-card">
                         <div class="min-w-0">
                             <p class="font-bold text-sm truncate customer-display-name" title="${escapeHtml(customerName)}">${escapeHtml(customerName || '—')}</p>
-                            <p class="text-[10px] text-gray-400 truncate">#${String(r.id || '').slice(-10) || '—'} • ${formatFullDateTime(r.date, r.time)}</p>
+                            <p class="text-xs text-gray-400 truncate">#${String(r.id || '').slice(-10) || '—'} • ${formatFullDateTime(r.date, r.time)}</p>
                         </div>
                         <div class="text-right">
                             <p class="font-black text-red-600 whitespace-nowrap">${formatMoney(Number(r.value || 0))}</p>
-                            <span class="inline-block mt-1 px-2 py-1 rounded text-[10px] font-bold ${r.status === 'done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.status === 'done' ? (currentLang === 'en' ? 'Done' : 'Đã chốt') : (currentLang === 'en' ? 'Pending' : 'Chờ chốt')}</span>
+                            <span class="inline-block mt-1 px-2 py-1 rounded text-xs font-bold ${r.status === 'done' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.status === 'done' ? (currentLang === 'en' ? 'Done' : 'Đã chốt') : (currentLang === 'en' ? 'Pending' : 'Chờ chốt')}</span>
                         </div>
                     </div>
                 `;
@@ -1531,12 +1534,12 @@
                         <span class="w-7 h-7 rounded-full ${rankClass} font-bold flex items-center justify-center">${idx + 1}</span>
                         <span class="w-36 min-w-0">
                             <span class="block truncate font-bold customer-display-name" title="${escapeHtml(getDisplayName(s.customer || '', s.customerUsername || ''))}">${escapeHtml(getDisplayName(s.customer || '', s.customerUsername || ''))}</span>
-                            ${formatTikTokUsername(s.customerUsername) ? `<span class="block truncate text-[10px] text-gray-400">${escapeHtml(formatTikTokUsername(s.customerUsername))}</span>` : ''}
+                            ${formatTikTokUsername(s.customerUsername) ? `<span class="block truncate text-xs text-gray-400">${escapeHtml(formatTikTokUsername(s.customerUsername))}</span>` : ''}
                         </span>
                         <div class="h-2 bg-gray-100 rounded-full flex-1">
                             <div class="h-2 bg-red-500 rounded-full" style="width:${width}%"></div>
                         </div>
-                        <span class="font-bold text-right whitespace-nowrap">${formatMoney(s.revenue)}<span class="block text-[10px] text-gray-400">${s.orders || 0} đơn</span></span>
+                        <span class="font-bold text-right whitespace-nowrap">${formatMoney(s.revenue)}<span class="block text-xs text-gray-400">${s.orders || 0} đơn</span></span>
                     </div>
                 `;
             }).join('');
@@ -1580,22 +1583,22 @@
                     <!-- Số liệu khách hàng -->
                     <div class="grid grid-cols-2 gap-3">
                         <div class="p-3 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30 rounded-xl">
-                            <span class="text-xs text-blue-500 font-bold block mb-1">${currentLang === 'en' ? 'New Customers' : 'Khách mới'}</span>
+                            <span class="text-xs text-blue-800 dark:text-blue-300 font-bold block mb-1">${currentLang === 'en' ? 'New Customers' : 'Khách mới'}</span>
                             <strong class="text-2xl font-black text-blue-600 dark:text-blue-400">${newCount}</strong>
                             <span class="text-xs text-gray-400 dark:text-gray-500 ml-1 font-bold">(${newPct}%)</span>
-                            <span class="block text-[11px] text-blue-600/80 dark:text-blue-400/80 mt-1">${currentLang === 'en' ? 'Contribution:' : 'Đóng góp:'} <strong>${formatMoney(newRevenue)}</strong></span>
+                            <span class="block text-xs text-blue-800 dark:text-blue-300 mt-1">${currentLang === 'en' ? 'Contribution:' : 'Đóng góp:'} <strong>${formatMoney(newRevenue)}</strong></span>
                         </div>
                         <div class="p-3 bg-rose-50/60 dark:bg-rose-950/20 border border-rose-100/50 dark:border-rose-900/30 rounded-xl">
-                            <span class="text-xs text-rose-500 font-bold block mb-1">${currentLang === 'en' ? 'Returning Customers' : 'Khách quay lại'}</span>
+                            <span class="text-xs text-rose-800 dark:text-rose-300 font-bold block mb-1">${currentLang === 'en' ? 'Returning Customers' : 'Khách quay lại'}</span>
                             <strong class="text-2xl font-black text-rose-600 dark:text-rose-400">${returningCount}</strong>
                             <span class="text-xs text-gray-400 dark:text-gray-500 ml-1 font-bold">(${returningPct}%)</span>
-                            <span class="block text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-1">${currentLang === 'en' ? 'Contribution:' : 'Đóng góp:'} <strong>${formatMoney(returningRevenue)}</strong></span>
+                            <span class="block text-xs text-rose-800 dark:text-rose-300 mt-1">${currentLang === 'en' ? 'Contribution:' : 'Đóng góp:'} <strong>${formatMoney(returningRevenue)}</strong></span>
                         </div>
                     </div>
 
                     <!-- Thanh tỷ lệ (Ratio Bar) -->
                     <div class="space-y-1">
-                        <div class="flex justify-between text-[11px] text-gray-400 font-bold">
+                        <div class="flex justify-between text-xs text-gray-400 font-bold">
                             <span>${currentLang === 'en' ? 'New Customers' : 'Khách mới'} (${newPct}%)</span>
                             <span>${currentLang === 'en' ? 'Returning Customers' : 'Khách quay lại'} (${returningPct}%)</span>
                         </div>
@@ -2307,7 +2310,7 @@
                 <div class="flex justify-between items-center p-3 border rounded-lg hover:bg-blue-50 transition cursor-pointer" onclick="loadHistory('${f.fileName}')">
                     <div>
                         <p class="font-bold text-gray-800 text-sm">${f.fileName.replace(/^shared:/, '[Shared] ').replace('.json', '')}</p>
-                        <p class="text-[10px] text-gray-400">${formatVnTimestamp(f.mtime)}</p>
+                        <p class="text-xs text-gray-400">${formatVnTimestamp(f.mtime)}</p>
                     </div>
                     <button class="text-blue-600 font-bold text-xs uppercase">Open</button>
                 </div>
@@ -2425,31 +2428,22 @@
         }
 
         // Đồng bộ confirmedMsgIds từ danh sách đơn đã chốt (load session / reconnect / manual)
+        function extractItemSourceMessageId(item) {
+            return String(item?.sourceMessageId || item?.sourceMsgId || item?.msgId || '').trim();
+        }
+
         function syncConfirmedMsgIdsFromOrders(orderMap) {
+            confirmedMsgIds.clear();
             Object.values(orderMap || {}).forEach(order => {
                 (Array.isArray(order.items) ? order.items : []).forEach(item => {
-                    const msgId = item.sourceMsgId || item.msgId || '';
+                    const msgId = extractItemSourceMessageId(item);
                     if (msgId) {
                         confirmedMsgIds.add(msgId);
                     }
                 });
             });
-            // Re-render trạng thái badge cho các row đang hiển thị
-            chatFeed.querySelectorAll('.chat-row[data-msg-id]').forEach(row => {
-                const msgId = row.dataset.msgId || '';
-                const actions = row.querySelector('.flex.items-center.gap-2');
-                if (!actions || !msgId) return;
-                const hasBadge = !!actions.querySelector('[data-printed-badge="1"]');
-                const shouldPrinted = confirmedMsgIds.has(msgId);
-                if (shouldPrinted && !hasBadge) {
-                    const confirmBtn = actions.querySelector('button[data-confirm-btn]');
-                    if (confirmBtn) confirmBtn.remove();
-                    const userid = row.dataset.commentUserid || '';
-                    actions.appendChild(createPrintedBadge(userid, msgId));
-                } else if (!shouldPrinted && hasBadge) {
-                    actions.querySelector('[data-printed-badge="1"]')?.remove();
-                }
-            });
+            chatFeed?.querySelectorAll('[data-printed-badge="1"]').forEach(el => el.remove());
+            refreshConfirmButtons();
         }
 
         function normalizeSessionOrdersArray(orders) {
@@ -2511,141 +2505,25 @@
              renderEmptyCommentState();
          }
 
-        function createPrintedBadge(username, msgId) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'badge bg-amber-900 hover:bg-amber-800 text-white text-[10px] font-black px-2.5 py-1 rounded uppercase flex items-center gap-1 border border-amber-800 shadow-sm transition-colors cursor-pointer';
-            btn.innerHTML = `<span class="material-symbols-outlined text-[14px]">check_circle</span> ${currentLang === 'en' ? 'PRINTED' : 'ĐÃ IN'}`;
-            btn.dataset.printedBadge = '1';
-            if (msgId) {
-                btn.dataset.msgId = msgId;
-            }
-            if (username) {
-                btn.dataset.username = username;
-            }
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const targetUser = btn.dataset.username || username;
-                const confirmMsg = currentLang === 'en'
-                    ? 'Orders for this customer have ALREADY been printed. Do you want to print again?'
-                    : 'Đơn của khách này ĐÃ IN rồi. Bạn có muốn in lại lần nữa không?';
-                if (confirm(confirmMsg)) {
-                    if (targetUser) {
-                        reprintTotal(targetUser);
-                    }
-                }
-            });
-            return btn;
-        }
-
-        // Đánh dấu ĐÃ IN cho ĐÚNG comment (theo msgId). Fallback: theo username.
+        // Đánh dấu ĐÃ IN / ĐÃ CHỐT cho ĐÚNG comment theo msgId — tuyệt đối không quét lan theo username.
         function updateCommentRowPrintedStatus(username, msgId) {
-            if (msgId) {
-                confirmedMsgIds.add(msgId);
-                const row = chatFeed.querySelector(`.chat-row[data-msg-id="${(window.ChatConfirm && window.ChatConfirm.cssEscape) ? window.ChatConfirm.cssEscape(msgId) : String(msgId).replace(/"/g, '\\"')}"]`);
-                if (row) {
-                    const actions = row.querySelector('.flex.items-center.gap-2');
-                    if (!actions) return;
-                    const confirmBtn = actions.querySelector('button[data-confirm-btn]');
-                    if (confirmBtn) confirmBtn.remove();
-                    if (!actions.querySelector('[data-printed-badge="1"]')) {
-                        const userid = row.dataset.commentUserid || username || '';
-                        actions.appendChild(createPrintedBadge(userid, msgId));
-                    }
-                }
-                return;
+            const cleanMsgId = String(msgId || '').trim();
+            if (cleanMsgId) {
+                confirmedMsgIds.add(cleanMsgId);
             }
-            if (!username) return;
-            const norm = normalizeTikTokUsername(username);
-            const rows = document.querySelectorAll(`.chat-row[data-comment-userid="${CSS.escape(norm)}"]`);
-            rows.forEach(row => {
-                const actions = row.querySelector('.flex.items-center.gap-2');
-                if (!actions) return;
-                const confirmBtn = actions.querySelector('button:not([data-printed-badge="1"])');
-                if (confirmBtn) {
-                    confirmBtn.remove();
-                }
-                if (!actions.querySelector('[data-printed-badge="1"]')) {
-                    actions.appendChild(createPrintedBadge(norm, row.dataset.msgId || msgId || ''));
-                }
-            });
+            chatFeed?.querySelectorAll('[data-printed-badge="1"]').forEach(el => el.remove());
+            refreshConfirmButtons();
         }
 
         function revertCommentRowPrintedStatus(username, msgId) {
-            if (msgId) {
-                confirmedMsgIds.delete(msgId);
-                const row = chatFeed.querySelector(`.chat-row[data-msg-id="${(window.ChatConfirm && window.ChatConfirm.cssEscape) ? window.ChatConfirm.cssEscape(msgId) : String(msgId).replace(/"/g, '\\"')}"]`);
-                if (row) {
-                    const actions = row.querySelector('.flex.items-center.gap-2');
-                    if (!actions) return;
-                    const badge = actions.querySelector('[data-printed-badge="1"]');
-                    if (badge) badge.remove();
-                    if (!actions.querySelector('button')) {
-                        const confirmBtn = document.createElement('button');
-                        confirmBtn.type = 'button';
-                        confirmBtn.className = 'bg-red-500 text-white text-[10px] font-black px-3 py-1 rounded uppercase transition-colors';
-                        confirmBtn.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
-                        confirmBtn.dataset.confirmBtn = msgId;
-                        confirmBtn.addEventListener('click', () => {
-                            if (confirmBtn.disabled) return;
-                            confirmBtn.disabled = true;
-                            confirmBtn.textContent = currentLang === 'en' ? '✔ CONFIRMED' : '✔ Đã chốt';
-                            confirmBtn.classList.remove('bg-red-500');
-                            confirmBtn.classList.add('bg-green-500');
-                            
-                            const rawNickname = row.querySelector('.customer-display-name')?.textContent || username;
-                            const avatarUrl = row.querySelector('img')?.src || '';
-                            const commentText = row.querySelector('p.text-gray-700')?.textContent || '';
-                            const ok = manualConfirm(norm, rawNickname, avatarUrl, commentText, 0, msgId);
-                            if (!ok) {
-                                confirmBtn.disabled = false;
-                                confirmBtn.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
-                                confirmBtn.classList.remove('bg-green-500');
-                                confirmBtn.classList.add('bg-red-500');
-                            }
-                        });
-                        actions.appendChild(confirmBtn);
-                    }
-                    return;
-                }
+            const cleanMsgId = String(msgId || '').trim();
+            if (cleanMsgId) {
+                confirmedMsgIds.delete(cleanMsgId);
+                chatFeed?.querySelectorAll('[data-printed-badge="1"]').forEach(el => el.remove());
+                refreshConfirmButtons();
+                return;
             }
-            if (!username) return;
-            const norm = normalizeTikTokUsername(username);
-            const rows = document.querySelectorAll(`.chat-row[data-comment-userid="${CSS.escape(norm)}"]`);
-            rows.forEach(row => {
-                const actions = row.querySelector('.flex.items-center.gap-2');
-                if (!actions) return;
-                const badge = actions.querySelector('[data-printed-badge="1"]');
-                if (badge) {
-                    badge.remove();
-                    if (!actions.querySelector('button')) {
-                        const confirmBtn = document.createElement('button');
-                        confirmBtn.type = 'button';
-                        confirmBtn.className = 'bg-red-500 text-white text-[10px] font-black px-3 py-1 rounded uppercase transition-colors';
-                        confirmBtn.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
-                        confirmBtn.dataset.confirmBtn = row.dataset.msgId || '';
-                        confirmBtn.addEventListener('click', () => {
-                            if (confirmBtn.disabled) return;
-                            confirmBtn.disabled = true;
-                            confirmBtn.textContent = currentLang === 'en' ? '✔ CONFIRMED' : '✔ Đã chốt';
-                            confirmBtn.classList.remove('bg-red-500');
-                            confirmBtn.classList.add('bg-green-500');
-                            
-                            const rawNickname = row.querySelector('.customer-display-name')?.textContent || norm;
-                            const avatarUrl = row.querySelector('img')?.src || '';
-                            const commentText = row.querySelector('p.text-gray-700')?.textContent || '';
-                            const ok = manualConfirm(norm, rawNickname, avatarUrl, commentText, 0, row.dataset.msgId || '');
-                            if (!ok) {
-                                confirmBtn.disabled = false;
-                                confirmBtn.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
-                                confirmBtn.classList.remove('bg-green-500');
-                                confirmBtn.classList.add('bg-red-500');
-                            }
-                        });
-                        actions.appendChild(confirmBtn);
-                    }
-                }
-            });
+            syncConfirmedMsgIdsFromOrders(liveOrdersData);
         }
 
         function renderChatRow(data) {
@@ -2675,12 +2553,31 @@
             const profilePictureUrl = normalizeDisplayText(data.profilePictureUrl || '');
             const tooltip = buildConfirmedAmountTooltip(commenterId);
 
-            const avatar = document.createElement('img');
-            avatar.src = profilePictureUrl;
-            avatar.className = 'w-10 h-10 rounded-full border cursor-help';
-            avatar.dataset.commentUserid = commenterId;
-            avatar.title = tooltip;
-            row.appendChild(avatar);
+            const makeAvatarFallback = () => {
+                const fallback = document.createElement('div');
+                const initials = String(nickname || commenterId || '?')
+                    .replace(/^@/, '')
+                    .trim()
+                    .slice(0, 2)
+                    .toUpperCase() || '?';
+                fallback.className = 'w-10 h-10 rounded-full border border-gray-200 bg-gray-100 text-gray-600 flex items-center justify-center text-xs font-black uppercase flex-shrink-0 cursor-help';
+                fallback.dataset.commentUserid = commenterId;
+                fallback.title = tooltip;
+                fallback.textContent = initials;
+                return fallback;
+            };
+            if (profilePictureUrl) {
+                const avatar = document.createElement('img');
+                avatar.src = profilePictureUrl;
+                avatar.alt = nickname || commenterId || '';
+                avatar.className = 'w-10 h-10 rounded-full border object-cover flex-shrink-0 cursor-help';
+                avatar.dataset.commentUserid = commenterId;
+                avatar.title = tooltip;
+                avatar.onerror = () => avatar.replaceWith(makeAvatarFallback());
+                row.appendChild(avatar);
+            } else {
+                row.appendChild(makeAvatarFallback());
+            }
 
             const body = document.createElement('div');
             body.className = 'flex-1 min-w-0';
@@ -2692,7 +2589,7 @@
             nameEl.title = tooltip;
             nameEl.textContent = nickname;
             const timeEl = document.createElement('span');
-            timeEl.className = 'text-[10px] text-gray-400 font-mono whitespace-nowrap';
+            timeEl.className = 'text-xs text-gray-400 font-mono whitespace-nowrap';
             timeEl.textContent = now;
             header.append(nameEl, timeEl);
 
@@ -2710,7 +2607,7 @@
             }
             const confirmBtn = document.createElement('button');
             confirmBtn.type = 'button';
-            confirmBtn.className = 'bg-red-500 text-white text-[10px] font-black px-3 py-1 rounded uppercase';
+            confirmBtn.className = 'bg-red-500 text-white text-xs font-black px-3 py-1 rounded uppercase';
             confirmBtn.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
             confirmBtn.dataset.sourceMessageId = String(msgId);
             confirmBtn.dataset.sourceBroadcasterId = data.broadcasterId || activeBroadcasterId;
@@ -2760,6 +2657,12 @@
             if (pageLiveStatus) {
                 pageLiveStatus.classList.toggle('is-offline', !liveUi.connected);
                 pageLiveStatus.lastChild.textContent = ` ${labels[phase]}`;
+            }
+            if (document.body?.classList) {
+                document.body.classList.toggle('live-connected', Boolean(liveUi.connected));
+            }
+            if (document.getElementById('chat-feed-empty')) {
+                renderEmptyCommentState();
             }
         }
         function beginLiveRequest(action) {
@@ -3042,17 +2945,35 @@
             }
         });
         function refreshConfirmButtons() {
-            const items = Object.values(liveOrdersData).flatMap(order =>
+            if (!chatFeed) return;
+            const items = Object.values(liveOrdersData || {}).flatMap(order =>
                 (order.items || []).map(item => ({ item, username: order.username }))
             );
             chatFeed.querySelectorAll('button[data-source-message-id]').forEach(button => {
-                const confirmed = items.find(({ item }) => item.sourceMessageId === button.dataset.sourceMessageId &&
-                    item.sourceBroadcasterId === button.dataset.sourceBroadcasterId);
-                button.disabled = confirmed || button.dataset.pending === '1';
-                button.textContent = confirmed ? (currentLang === 'en' ? 'CONFIRMED' : 'ĐÃ CHỐT') :
-                    (currentLang === 'en' ? 'CONFIRM' : 'CHỐT');
+                const msgId = String(button.dataset.sourceMessageId || '').trim();
+                const broadcasterId = String(button.dataset.sourceBroadcasterId || '').trim();
+                const confirmed = items.find(({ item }) => {
+                    const itemMsgId = extractItemSourceMessageId(item);
+                    if (!msgId || !itemMsgId || itemMsgId !== msgId) return false;
+                    if (item.sourceBroadcasterId && broadcasterId) {
+                        return item.sourceBroadcasterId === broadcasterId;
+                    }
+                    return true;
+                });
+                const isConfirmed = Boolean(confirmed);
+                button.disabled = isConfirmed || button.dataset.pending === '1';
+                if (isConfirmed) {
+                    const isPrinted = Boolean(confirmed.item.printed || confirmed.item.printedAt);
+                    button.textContent = currentLang === 'en'
+                        ? (isPrinted ? '✔ PRINTED' : '✔ CONFIRMED')
+                        : (isPrinted ? '✔ ĐÃ IN' : '✔ ĐÃ CHỐT');
+                    button.className = 'badge bg-amber-900 text-white text-xs font-black px-2.5 py-1 rounded uppercase border border-amber-800 shadow-sm opacity-95 cursor-default';
+                } else {
+                    button.textContent = currentLang === 'en' ? 'CONFIRM' : 'CHỐT';
+                    button.className = 'bg-red-500 text-white text-xs font-black px-3 py-1 rounded uppercase';
+                }
                 let reprint = button.parentElement.querySelector('[data-reprint-comment]');
-                if (!confirmed) {
+                if (!isConfirmed) {
                     if (reprint) reprint.remove();
                     return;
                 }
@@ -3060,7 +2981,7 @@
                     reprint = document.createElement('button');
                     reprint.type = 'button';
                     reprint.dataset.reprintComment = '1';
-                    reprint.className = 'bg-white border border-red-300 text-red-600 text-[10px] font-black px-3 py-1 rounded uppercase';
+                    reprint.className = 'bg-white border border-red-300 hover:bg-red-50 text-red-600 text-xs font-black px-3 py-1 rounded uppercase cursor-pointer transition-colors';
                     button.after(reprint);
                 }
                 reprint.textContent = currentLang === 'en' ? 'REPRINT' : 'IN LẠI';
@@ -3108,16 +3029,20 @@
         // ─── LẮNG NGHE CẬP NHẬT LIVE WORKSPACE TỪ SERVER ──────────────────────────
         socket.on('order-item-deleted', ({ username, itemId }) => {
             const norm = normalizeTikTokUsername(username);
+            let removedMsgId = '';
             if (liveOrdersData[norm]) {
+                const target = (liveOrdersData[norm].items || []).find(i => String(i.id) === String(itemId));
+                removedMsgId = extractItemSourceMessageId(target);
                 liveOrdersData[norm].items = (liveOrdersData[norm].items || []).filter(i => String(i.id) !== String(itemId));
                 liveOrdersData[norm].total = liveOrdersData[norm].items.reduce((s, i) => s + Number(i.price || 0), 0);
                 if (liveOrdersData[norm].items.length === 0) {
                     delete liveOrdersData[norm];
-                    revertCommentRowPrintedStatus(norm);
                 }
+                revertCommentRowPrintedStatus(norm, removedMsgId);
                 patchLiveOrderCard(norm);
             } else {
                 updateLiveKpiCounters();
+                refreshConfirmButtons();
             }
         });
 
@@ -3164,9 +3089,12 @@
             if (!loadedHistoryName) ordersData = liveOrdersData;
             patchLiveOrderCard(username);
             updateLiveKpiCounters();
-            refreshConfirmButtons();
             refreshCommentUserTooltips();
-            updateCommentRowPrintedStatus(username, userOrder.sourceMsgId || '');
+            const confirmedMsgId = userOrder.sourceMessageId || userOrder.sourceMsgId || extractItemSourceMessageId(userOrder.item);
+            syncConfirmedMsgIdsFromOrders(liveOrdersData);
+            if (confirmedMsgId) {
+                updateCommentRowPrintedStatus(username, confirmedMsgId);
+            }
         });
 
         function formatMoney(amount) {
@@ -3576,7 +3504,7 @@
                             <div class="min-w-0 flex-1 text-xs">
                                 <div class="flex items-center justify-between">
                                     <strong class="text-sm font-black ${isSelected ? 'text-purple-900 dark:text-purple-200' : 'text-gray-900 dark:text-gray-100'}">${escapeHtml(c.displayName || 'Khách hàng')}</strong>
-                                    ${isSelected ? '<span class="text-[10px] bg-purple-600 text-white px-2 py-0.5 rounded-full font-bold">Khách chính</span>' : ''}
+                                    ${isSelected ? '<span class="text-xs bg-purple-600 text-white px-2 py-0.5 rounded-full font-bold">Khách chính</span>' : ''}
                                 </div>
                                 <p class="text-purple-700 dark:text-purple-400 font-bold mt-0.5">${escapeHtml(handles || 'Chưa có TikTok handle')}</p>
                                 <p class="text-gray-500 dark:text-gray-400 mt-0.5">SĐT: ${escapeHtml(c.phone || 'Chưa có')} | Địa chỉ: ${escapeHtml(address || 'Chưa có')}</p>
@@ -3714,6 +3642,7 @@
                 const checkbox = document.createElement('input');
                 checkbox.type = 'checkbox';
                 checkbox.className = 'customer-select-checkbox w-4 h-4 rounded border-gray-300 cursor-pointer text-purple-600 focus:ring-purple-500';
+                checkbox.setAttribute('aria-label', `Chọn khách hàng ${customer.displayName || customer.tiktokUsername || customer.id}`);
                 checkbox.dataset.id = customer.id;
                 checkbox.checked = isChecked;
                 checkbox.addEventListener('click', (e) => e.stopPropagation());
@@ -3727,7 +3656,7 @@
                 if (handles.length <= 1) {
                     usernameCell.textContent = handles[0] || '—';
                 } else {
-                    usernameCell.innerHTML = handles.map(h => `<span class="inline-block bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-200 text-[11px] px-2 py-0.5 rounded font-bold mr-1 mb-0.5 border border-purple-200 dark:border-purple-700">${escapeHtml(h)}</span>`).join('');
+                    usernameCell.innerHTML = handles.map(h => `<span class="inline-block bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-200 text-xs px-2 py-0.5 rounded font-bold mr-1 mb-0.5 border border-purple-200 dark:border-purple-700">${escapeHtml(h)}</span>`).join('');
                 }
 
                 const nameCell = document.createElement('td');
@@ -4236,6 +4165,7 @@
                 } else {
                     updateLiveKpiCounters();
                     updateLiveOrdersToggleLabel();
+                    syncConfirmedMsgIdsFromOrders(liveOrdersData);
                 }
 
                 showLiveToast(currentLang === 'en' ? `Deleted ${count} orders.` : `Đã xóa ${count} đơn.`, 'success');
@@ -4341,6 +4271,7 @@
                 } else {
                     updateLiveKpiCounters();
                     updateLiveOrdersToggleLabel();
+                    syncConfirmedMsgIdsFromOrders(liveOrdersData);
                 }
 
                 if (loadedHistoryName) return mutateHistory('delete-customer', { username });
@@ -4384,7 +4315,12 @@
                 }
             }
 
-            if (isManual) updateManualKpiCounters(); else updateLiveKpiCounters();
+            if (isManual) {
+                updateManualKpiCounters();
+            } else {
+                updateLiveKpiCounters();
+                syncConfirmedMsgIdsFromOrders(liveOrdersData);
+            }
 
             // Đồng bộ với server
             if (loadedHistoryName) return mutateHistory('delete', { username: norm, itemId });
@@ -5058,9 +4994,9 @@
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span class="font-black text-purple-700 text-sm">${titleText} ${titleBadge}</span>
-                                <span class="text-[10px] text-gray-500">${escapeHtml(range)}${duration ? ' • ' + duration : ''}</span>
+                                <span class="text-xs text-gray-500">${escapeHtml(range)}${duration ? ' • ' + duration : ''}</span>
                             </div>
-                            <div class="mt-1 flex flex-wrap gap-1 text-[10px]">
+                            <div class="mt-1 flex flex-wrap gap-1 text-xs">
                                 <span class="rounded bg-white px-2 py-0.5 font-bold text-blue-600">${totals.orders} đơn</span>
                                 <span class="rounded bg-white px-2 py-0.5 font-bold text-red-600">${escapeHtml(formatMoney(totals.revenue))}</span>
                             </div>
@@ -5095,7 +5031,7 @@
                     ? (s.ownerUserId === currentUserUid ? ownerDisplay : `User: ${ownerDisplay}`)
                     : '';
                 const ownerBadge = ownerLabel
-                    ? `<span class="inline-block mt-1 max-w-[220px] truncate rounded bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-500 align-middle" title="${escapeHtml(ownerLabel)}">${escapeHtml(ownerLabel)}</span>`
+                    ? `<span class="inline-block mt-1 max-w-[220px] truncate rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-500 align-middle" title="${escapeHtml(ownerLabel)}">${escapeHtml(ownerLabel)}</span>`
                     : '';
                 const userLabel = s.tiktokUsername ? `@${s.tiktokUsername}` : (ownerDisplay || s.liveName || '');
                 const openLabel = currentLang === 'en' ? 'OPEN' : 'MỞ';
@@ -5122,10 +5058,10 @@
                 const moveBatchBtn = (!isLegacy && !isLive) ? `<button onclick="moveSessionToBatch('${safeSessionId}', '${escapeJsString(s.batchId || '')}')" class="text-purple-600 px-2 py-1 bg-purple-50 rounded text-xs font-bold">Di chuyển</button>` : '';
 
                 let lockNote = '';
-                if (isLive) lockNote = '<p class="pl-0 mt-1 text-[10px] text-amber-600">Đang live — kết thúc phiên trước khi gộp.</p>';
-                else if (isLegacy) lockNote = '<p class="mt-1 text-[10px] text-slate-400">Lịch sử cũ: chỉ gộp cả phiên, không tách theo ngày.</p>';
+                if (isLive) lockNote = '<p class="pl-0 mt-1 text-xs text-amber-600">Đang live — kết thúc phiên trước khi gộp.</p>';
+                else if (isLegacy) lockNote = '<p class="mt-1 text-xs text-slate-400">Lịch sử cũ: chỉ gộp cả phiên, không tách theo ngày.</p>';
                 const unknownNote = s.hasUnknownDate
-                    ? `<p class="pl-7 mt-1 text-[10px] text-amber-600">Có đơn không xác định được ngày; chỉ gộp được khi chọn ${hasRuns ? 'cả phiên hoặc cả đợt' : 'cả phiên'}.</p>`
+                    ? `<p class="pl-7 mt-1 text-xs text-amber-600">Có đơn không xác định được ngày; chỉ gộp được khi chọn ${hasRuns ? 'cả phiên hoặc cả đợt' : 'cả phiên'}.</p>`
                     : '';
 
                 const toggleButton = (days.length || hasRuns)
@@ -5158,8 +5094,8 @@
                                         </button>
                                         ` : ''}
                                     </p>
-                                    <p class="text-[10px] text-gray-400">${date}${s.tiktokUsername ? ' • @' + escapeHtml(s.tiktokUsername) : ''}</p>
-                                    <div class="mt-2 flex flex-wrap gap-1 text-[10px]">
+                                    <p class="text-xs text-gray-400">${date}${s.tiktokUsername ? ' • @' + escapeHtml(s.tiktokUsername) : ''}</p>
+                                    <div class="mt-2 flex flex-wrap gap-1 text-xs">
                                         <span class="rounded bg-slate-100 px-2 py-0.5 font-bold text-slate-600">User: ${escapeHtml(userLabel)}</span>
                                         <span class="rounded bg-blue-50 px-2 py-0.5 font-bold text-blue-600">${orders} đơn</span>
                                         <span class="rounded bg-red-50 px-2 py-0.5 font-bold text-red-600">Tổng: ${revenue}</span>
@@ -5172,7 +5108,7 @@
                                 </div>
                                 <div class="text-right ml-2 shrink-0">
                                     <span class="text-xs font-bold text-red-500">${revenue}</span>
-                                    <p class="text-[9px] text-gray-400">${orders} orders • ${qty} qty</p>
+                                    <p class="text-xs text-gray-400">${orders} orders • ${qty} qty</p>
                                 </div>
                             </div>
                         </div>
@@ -5511,10 +5447,10 @@
             
             let html = `
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                    <div class="bg-purple-50 p-3 rounded-lg text-center"><p class="text-[10px] text-gray-500 uppercase">Sessions</p><p class="text-xl font-black text-purple-700">${s.totalSessions}</p></div>
-                    <div class="bg-blue-50 p-3 rounded-lg text-center"><p class="text-[10px] text-gray-500 uppercase">Orders</p><p class="text-xl font-black text-blue-700">${s.totalOrders}</p></div>
-                    <div class="bg-green-50 p-3 rounded-lg text-center"><p class="text-[10px] text-gray-500 uppercase">Quantity</p><p class="text-xl font-black text-green-700">${s.totalQuantity}</p></div>
-                    <div class="bg-red-50 p-3 rounded-lg text-center"><p class="text-[10px] text-gray-500 uppercase">Revenue</p><p class="text-xl font-black text-red-600">${formatMoney(s.totalRevenue)}</p></div>
+                    <div class="bg-purple-50 p-3 rounded-lg text-center"><p class="text-xs text-gray-500 uppercase">Sessions</p><p class="text-xl font-black text-purple-700">${s.totalSessions}</p></div>
+                    <div class="bg-blue-50 p-3 rounded-lg text-center"><p class="text-xs text-gray-500 uppercase">Orders</p><p class="text-xl font-black text-blue-700">${s.totalOrders}</p></div>
+                    <div class="bg-green-50 p-3 rounded-lg text-center"><p class="text-xs text-gray-500 uppercase">Quantity</p><p class="text-xl font-black text-green-700">${s.totalQuantity}</p></div>
+                    <div class="bg-red-50 p-3 rounded-lg text-center"><p class="text-xs text-gray-500 uppercase">Revenue</p><p class="text-xl font-black text-red-600">${formatMoney(s.totalRevenue)}</p></div>
                 </div>`;
 
             const customerSummary = getMergeCustomerSummary(data);
@@ -5525,7 +5461,7 @@
                 customerSummary.forEach((c, idx) => {
                     const detailLabel = currentLang === 'en' ? 'Detail' : 'Chi tiết';
                     const customerLabel = buildCustomerLabel(c.customerName || '', c.customerUsername || '');
-                    html += `<tr class="hover:bg-gray-50"><td class="p-2 border customer-display-name" title="${escapeHtml(customerLabel)}">${escapeHtml(customerLabel)}</td><td class="p-2 border text-center">${c.orders.length}</td><td class="p-2 border text-right font-bold text-red-500"><span>${formatMoney(c.total)}</span><button onclick="printMergeCustomerDetails(${idx})" class="ml-2 px-2 py-1 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${detailLabel}</button></td></tr>`;
+                    html += `<tr class="hover:bg-gray-50"><td class="p-2 border customer-display-name" title="${escapeHtml(customerLabel)}">${escapeHtml(customerLabel)}</td><td class="p-2 border text-center">${c.orders.length}</td><td class="p-2 border text-right font-bold text-red-500"><span>${formatMoney(c.total)}</span><button onclick="printMergeCustomerDetails(${idx})" class="ml-2 px-2 py-1 rounded bg-slate-100 text-slate-700 text-xs font-bold">${detailLabel}</button></td></tr>`;
                 });
                 html += '</tbody></table></div>';
             }
@@ -5829,7 +5765,7 @@
                                     <img src="${escapeHtml(avatar)}" class="w-6 h-6 rounded-full object-cover">
                                     <div class="flex-1 min-w-0">
                                         <p class="font-bold text-xs text-gray-800 truncate">${escapeHtml(label)}</p>
-                                        ${handle ? `<p class="text-[10px] text-gray-400 font-mono">${escapeHtml(handle)}</p>` : ''}
+                                        ${handle ? `<p class="text-xs text-gray-400 font-mono">${escapeHtml(handle)}</p>` : ''}
                                     </div>
                                 `;
                                 item.addEventListener('click', () => {
@@ -6393,7 +6329,7 @@
 
                 tr.innerHTML = `
                     <td class="p-3 text-center" onclick="event.stopPropagation()">
-                        <input type="checkbox" data-key="${escapeHtml(g.key)}" class="delivery-row-checkbox rounded border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-purple-600 focus:ring-purple-500 cursor-pointer" ${isChecked}>
+                        <input type="checkbox" aria-label="Chọn đơn đi hàng" data-key="${escapeHtml(g.key)}" class="delivery-row-checkbox rounded border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-purple-600 focus:ring-purple-500 cursor-pointer" ${isChecked}>
                     </td>
                     <td class="p-3 font-bold text-gray-800">${escapeHtml(g.customerName)}</td>
                     <td class="p-3 font-mono text-xs text-gray-500">${displayTikTok}</td>

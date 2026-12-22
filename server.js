@@ -2296,132 +2296,145 @@ function currentReceiptContext(userId, runtime) {
     return { sessionName: session?.liveName || '' };
 }
 
-async function printBill(item, order, userId, receiptContext = {}) {
-    if (!printer) return;
-    try {
-        const displayName = normalizeOrderCustomerName(order.nickname, order.username);
-        console.log(`>>> Đang đẩy lệnh in: ${displayName} - ${item.text}`);
-        
-        printer.clear();
-        printer.alignCenter();
-        printer.setTextNormal();
-        const title = shopName ? `${removeVietnameseTones(shopName)} - PHIEU DON HANG` : "PHIEU DON HANG";
-        printer.bold(true);
-        wrapThermalText(title).forEach(line => printer.println(line));
-        printer.bold(false);
-        if (receiptContext.sessionName) {
-            wrapThermalText(`Phien: ${receiptContext.sessionName}`).forEach(line => printer.println(line));
-        }
-
-        printer.alignLeft();
-        printer.bold(true);
-        wrapThermalText(`KHACH HANG: ${displayName}`).forEach(line => printer.println(line));
-        printer.bold(false);
-        wrapThermalText(`@${customerStore.normalizeTikTokUsername(order.username)}`).forEach(line => printer.println(line));
-        printer.println("------------------------------------------------");
-        const money = formatThermalMoney(item.price);
-        const moneyColumns = money.length * 2;
-        const labelLines = wrapThermalText(item.text, Math.max(8, 48 - moneyColumns - 2));
-        labelLines.forEach((line, index) => {
-            if (index === labelLines.length - 1) {
-                printer.print(`${line}${' '.repeat(Math.max(2, 48 - line.length - moneyColumns))}`);
-                printer.bold(true);
-                printer.setTextDoubleHeight();
-                printer.setTextDoubleWidth();
-                printer.println(money);
-                printer.setTextNormal();
-                printer.bold(false);
-            } else {
-                printer.println(line);
-            }
-        });
-        const itemTime = formatThermalItemTime(item);
-        if (itemTime) {
-            wrapThermalText(itemTime).forEach(line => printer.println(line));
-        }
-        printer.println("------------------------------------------------");
-        
-        printer.cut({ verticalTabAmount: 1 });
-
-        await printer.execute();
-        console.log(">>> Đã nhả bill thành công!");
-    } catch (error) {
-        console.error("LỖI IN ẤN:", error);
-        if (userId) {
-            emitToUser(userId, 'printer-error', "Máy in phản hồi chậm hoặc rớt mạng. Hãy kiểm tra Wi-Fi máy in!");
-        }
-    }
+let printerQueue = Promise.resolve();
+function enqueuePrintJob(job) {
+    const run = printerQueue.then(() => job());
+    printerQueue = run.catch(() => {});
+    return run;
 }
 
-async function printDetailedBill(order, userId, receiptContext = {}) {
+async function printBill(item, order, userId, receiptContext = {}) {
     if (!printer) return;
-    try {
-        const displayName = normalizeOrderCustomerName(order.nickname, order.username);
-        const items = Array.isArray(order.items) ? order.items : [];
-        const total = items.reduce((sum, item) => sum + Number(item.price || 0), 0);
-        console.log(`>>> Đang in bill chi tiết cho khách: ${displayName}`);
-        
-        printer.clear();
-        printer.alignCenter();
-        printer.setTextNormal();
-        if (shopName) {
+    return enqueuePrintJob(async () => {
+        if (!printer) return;
+        try {
+            const displayName = normalizeOrderCustomerName(order.nickname, order.username);
+            console.log(`>>> Đang đẩy lệnh in: ${displayName} - ${item.text}`);
+
+            printer.clear();
+            printer.alignCenter();
+            printer.setTextNormal();
+            const title = shopName ? `${removeVietnameseTones(shopName)} - PHIEU DON HANG` : "PHIEU DON HANG";
             printer.bold(true);
-            printer.println(removeVietnameseTones(shopName));
-        }
-        printer.bold(true);
-        printer.println("PHIEU TONG DON");
-        printer.bold(false);
-        if (receiptContext.sessionName) {
-            wrapThermalText(`Phien: ${receiptContext.sessionName}`).forEach(line => printer.println(line));
-        }
-        printer.println("------------------------------------------------");
+            wrapThermalText(title).forEach(line => printer.println(line));
+            printer.bold(false);
+            if (receiptContext.sessionName) {
+                wrapThermalText(`Phien: ${receiptContext.sessionName}`).forEach(line => printer.println(line));
+            }
 
-        printer.alignLeft();
-        printer.bold(true);
-        wrapThermalText(displayName).forEach(line => printer.println(line));
-        
-        printer.setTextNormal();
-        printer.bold(false);
-        wrapThermalText(`@${customerStore.normalizeTikTokUsername(order.username)}`).forEach(line => printer.println(line));
-        printer.println("------------------------------------------------");
-        printer.println("Noi dung                             Thanh tien");
-
-        items.forEach((item) => {
-            thermalItemLines(item.text, item.price).forEach(line => printer.println(line));
+            printer.alignLeft();
+            printer.bold(true);
+            wrapThermalText(`KHACH HANG: ${displayName}`).forEach(line => printer.println(line));
+            printer.bold(false);
+            wrapThermalText(`@${customerStore.normalizeTikTokUsername(order.username)}`).forEach(line => printer.println(line));
+            printer.println("------------------------------------------------");
+            const money = formatThermalMoney(item.price);
+            const moneyColumns = money.length * 2;
+            const labelLines = wrapThermalText(item.text, Math.max(8, 48 - moneyColumns - 2));
+            labelLines.forEach((line, index) => {
+                if (index === labelLines.length - 1) {
+                    printer.print(`${line}${' '.repeat(Math.max(2, 48 - line.length - moneyColumns))}`);
+                    printer.bold(true);
+                    printer.setTextDoubleHeight();
+                    printer.setTextDoubleWidth();
+                    printer.println(money);
+                    printer.setTextNormal();
+                    printer.bold(false);
+                } else {
+                    printer.println(line);
+                }
+            });
             const itemTime = formatThermalItemTime(item);
             if (itemTime) {
                 wrapThermalText(itemTime).forEach(line => printer.println(line));
             }
-        });
+            printer.println("------------------------------------------------");
 
-        printer.println("------------------------------------------------");
-        printer.println(`So dong hang: ${items.length}`);
-        printer.println("------------------------------------------------");
+            printer.cut({ verticalTabAmount: 1 });
 
-        printer.alignCenter();
-        printer.bold(true);
-        printer.println("TONG TIEN");
-        printer.setTextDoubleHeight();
-        printer.setTextDoubleWidth();
-        printer.println(formatThermalMoney(total));
-        
-        printer.setTextNormal();
-        printer.bold(false);
-        printer.println("================================================");
-        printer.alignCenter();
-        printer.println(removeVietnameseTones("Cảm ơn bạn đã ủng hộ shop!"));
-        printer.println(removeVietnameseTones("Hẹn gặp bạn ở live sau."));
-        
-        printer.cut({ verticalTabAmount: 1 });
-
-        await printer.execute();
-        console.log(">>> Đã nhả bill chi tiết thành công!");
-    } catch (error) {
-        console.error("LỖI IN CHI TIẾT:", error);
-        if (userId) {
-            emitToUser(userId, 'printer-error', "Lỗi in bill chi tiết!");
+            await printer.execute();
+            console.log(">>> Đã nhả bill thành công!");
+        } catch (error) {
+            console.error("LỖI IN ẤN:", error);
+            if (userId) {
+                emitToUser(userId, 'printer-error', "Máy in phản hồi chậm hoặc rớt mạng. Hãy kiểm tra Wi-Fi máy in!");
+            }
         }
-    }
+    });
+}
+
+async function printDetailedBill(order, userId, receiptContext = {}) {
+    if (!printer) return;
+    return enqueuePrintJob(async () => {
+        if (!printer) return;
+        try {
+            const displayName = normalizeOrderCustomerName(order.nickname, order.username);
+            const items = Array.isArray(order.items) ? order.items : [];
+            const total = items.reduce((sum, item) => sum + Number(item.price || 0), 0);
+            console.log(`>>> Đang in bill chi tiết cho khách: ${displayName}`);
+
+            printer.clear();
+            printer.alignCenter();
+            printer.setTextNormal();
+            if (shopName) {
+                printer.bold(true);
+                printer.println(removeVietnameseTones(shopName));
+            }
+            printer.bold(true);
+            printer.println("PHIEU TONG DON");
+            printer.bold(false);
+            if (receiptContext.sessionName) {
+                wrapThermalText(`Phien: ${receiptContext.sessionName}`).forEach(line => printer.println(line));
+            }
+            printer.println("------------------------------------------------");
+
+            printer.alignLeft();
+            printer.bold(true);
+            wrapThermalText(displayName).forEach(line => printer.println(line));
+
+            printer.setTextNormal();
+            printer.bold(false);
+            wrapThermalText(`@${customerStore.normalizeTikTokUsername(order.username)}`).forEach(line => printer.println(line));
+            printer.println("------------------------------------------------");
+            printer.println("Noi dung                             Thanh tien");
+
+            items.forEach((item) => {
+                thermalItemLines(item.text, item.price).forEach(line => printer.println(line));
+                const itemTime = formatThermalItemTime(item);
+                if (itemTime) {
+                    wrapThermalText(itemTime).forEach(line => printer.println(line));
+                }
+            });
+
+            printer.println("------------------------------------------------");
+            printer.println(`So dong hang: ${items.length}`);
+            printer.println("------------------------------------------------");
+
+            printer.alignCenter();
+            printer.bold(true);
+            printer.println("TONG TIEN");
+            printer.setTextDoubleHeight();
+            printer.setTextDoubleWidth();
+            printer.println(formatThermalMoney(total));
+
+            printer.setTextNormal();
+            printer.bold(false);
+            printer.println("================================================");
+            printer.alignCenter();
+            printer.println(removeVietnameseTones("Cảm ơn bạn đã ủng hộ shop!"));
+            printer.println(removeVietnameseTones("Hẹn gặp bạn ở live sau."));
+
+            printer.cut({ verticalTabAmount: 1 });
+
+            await printer.execute();
+            console.log(">>> Đã nhả bill chi tiết thành công!");
+        } catch (error) {
+            console.error("LỖI IN CHI TIẾT:", error);
+            if (userId) {
+                emitToUser(userId, 'printer-error', "Lỗi in bill chi tiết!");
+            }
+        }
+    });
 }
 
 function parsePrice(text) {
@@ -3910,8 +3923,15 @@ io.on('connection', (socket) => {
             reply({ ok: true });
             emitToUser(userId, 'all-confirmed-orders', runtime.confirmedOrders);
             if (result?.item) {
-                emitToUser(userId, 'order-confirmed', runtime.confirmedOrders[result.username]);
-                try { printBill(result.item, runtime.confirmedOrders[result.username], userId, currentReceiptContext(userId, runtime)); }
+                const confirmedMsgId = result.item.sourceMessageId || result.item.sourceMsgId || '';
+                emitToUser(userId, 'order-confirmed', {
+                    ...runtime.confirmedOrders[result.username],
+                    sourceMessageId: confirmedMsgId,
+                    sourceMsgId: confirmedMsgId,
+                    item: result.item,
+                    itemId: String(result.item.id)
+                });
+                try { Promise.resolve(printBill(result.item, runtime.confirmedOrders[result.username], userId, currentReceiptContext(userId, runtime))).catch(error => console.error('Đơn đã lưu, lỗi in:', error.message)); }
                 catch (error) { console.error('Đơn đã lưu, lỗi in:', error.message); }
             }
         }).catch(error => {
@@ -3923,16 +3943,19 @@ io.on('connection', (socket) => {
     onOrderMutation('confirm-item', (draft, data) => {
         const username = customerStore.normalizeTikTokUsername(data.uniqueId || data.username || '');
         if (!username) throw new Error('Khách hàng không hợp lệ');
-        const sourceMessageId = typeof data.sourceMessageId === 'string' ? data.sourceMessageId : '';
+        const sourceMessageId = typeof data.sourceMessageId === 'string' && data.sourceMessageId
+            ? data.sourceMessageId
+            : (typeof data.sourceMsgId === 'string' ? data.sourceMsgId : '');
         const sourceBroadcasterId = customerStore.normalizeTikTokUsername(data.sourceBroadcasterId || '');
         if (sourceMessageId && sourceBroadcasterId !== draft.currentBroadcasterId) throw new Error('Bình luận thuộc chủ live khác');
         const existing = Object.values(draft.confirmedOrders).flatMap(c => c.items || []).find(item =>
-            item.requestId === data.requestId || (sourceMessageId && item.sourceMessageId === sourceMessageId && item.sourceBroadcasterId === sourceBroadcasterId));
+            item.requestId === data.requestId || (sourceMessageId && (item.sourceMessageId === sourceMessageId || item.sourceMsgId === sourceMessageId) && item.sourceBroadcasterId === sourceBroadcasterId));
         if (existing) return { duplicate: true };
         const price = Number(data.price);
         if (!Number.isSafeInteger(price) || price <= 0) throw new Error('Giá không hợp lệ');
         if (!Object.hasOwn(draft.confirmedOrders, username)) Object.defineProperty(draft.confirmedOrders, username, { enumerable: true, writable: true, value: { username, nickname: cleanDisplayText(data.nickname || data.displayName || '') || displayFallbackFromUsername(username) || username, profilePictureUrl: normalizeDisplayText(data.profilePictureUrl || ''), items: [], total: 0 } });
-        const item = { id: data.requestId, text: normalizeDisplayText(data.comment || ''), price, time: new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }), createdAt: new Date().toISOString(), requestId: data.requestId, sourceMessageId, sourceBroadcasterId };
+        const nowIso = new Date().toISOString();
+        const item = { id: data.requestId, text: normalizeDisplayText(data.comment || ''), price, time: new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }), createdAt: nowIso, printed: true, printedAt: nowIso, requestId: data.requestId, sourceMessageId, sourceMsgId: sourceMessageId, sourceBroadcasterId };
         draft.confirmedOrders[username].items.push(item);
         draft.confirmedOrders[username].total += price;
         return { item, username };
@@ -3963,18 +3986,46 @@ io.on('connection', (socket) => {
     onOrderMutation('edit-item', editItem);
     onOrderMutation('edit-item-price', editItem);
 
-    socket.on('reprint-item', ({ username, itemId }) => {
-        const normalizedUsername = customerStore.normalizeTikTokUsername(username);
-        if (runtime.confirmedOrders[normalizedUsername]) {
-            const item = runtime.confirmedOrders[normalizedUsername].items.find(i => i.id === itemId);
-            if (item) printBill(item, runtime.confirmedOrders[normalizedUsername], userId, currentReceiptContext(userId, runtime));
+    socket.on('reprint-item', (payload = {}) => {
+        const rawUsername = typeof payload === 'string' ? payload : (payload?.username || '');
+        const itemId = typeof payload === 'object' && payload !== null ? payload.itemId : undefined;
+        const normalizedUsername = customerStore.normalizeTikTokUsername(rawUsername);
+        const customerOrder = runtime.confirmedOrders[normalizedUsername];
+        if (customerOrder && Array.isArray(customerOrder.items)) {
+            const item = customerOrder.items.find(i => String(i.id) === String(itemId));
+            if (item) {
+                const printNowIso = new Date().toISOString();
+                item.printed = true;
+                item.printedAt = printNowIso;
+                Promise.resolve(saveSessionDataForUser(userId, runtime)).catch(err => console.error('Lỗi lưu trạng thái in lại món:', err.message));
+                const confirmedMsgId = item.sourceMessageId || item.sourceMsgId || '';
+                emitToUser(userId, 'order-confirmed', {
+                    ...customerOrder,
+                    sourceMessageId: confirmedMsgId,
+                    sourceMsgId: confirmedMsgId,
+                    item,
+                    itemId: String(item.id)
+                });
+                Promise.resolve(printBill(item, customerOrder, userId, currentReceiptContext(userId, runtime))).catch(err => console.error('Lỗi in lại món:', err.message));
+            }
         }
     });
 
-    socket.on('reprint-total', (username) => {
-        const normalizedUsername = customerStore.normalizeTikTokUsername(username);
-        if (runtime.confirmedOrders[normalizedUsername]) {
-            printDetailedBill(runtime.confirmedOrders[normalizedUsername], userId, currentReceiptContext(userId, runtime));
+    socket.on('reprint-total', (payload) => {
+        const rawUsername = typeof payload === 'string' ? payload : (payload?.username || '');
+        const normalizedUsername = customerStore.normalizeTikTokUsername(rawUsername);
+        const customerOrder = runtime.confirmedOrders[normalizedUsername];
+        if (customerOrder) {
+            const printNowIso = new Date().toISOString();
+            if (Array.isArray(customerOrder.items)) {
+                customerOrder.items.forEach(i => {
+                    i.printed = true;
+                    i.printedAt = printNowIso;
+                });
+            }
+            Promise.resolve(saveSessionDataForUser(userId, runtime)).catch(err => console.error('Lỗi lưu trạng thái in tổng:', err.message));
+            emitToUser(userId, 'all-confirmed-orders', runtime.confirmedOrders);
+            Promise.resolve(printDetailedBill(customerOrder, userId, currentReceiptContext(userId, runtime))).catch(err => console.error('Lỗi in tổng:', err.message));
         }
     });
 
@@ -4035,6 +4086,7 @@ liveSessionStore.initialize().then(() => server.listen(PORT, '0.0.0.0', () => {
 const liveContext = {
     printBill,
     printDetailedBill,
+    enqueuePrintJob,
     emitToUser,
     getUserRoom,
     saveSessionDataForUser,

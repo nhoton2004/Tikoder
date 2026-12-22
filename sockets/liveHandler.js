@@ -241,27 +241,30 @@ function setupLiveHandler(io, ctx) {
 
         socket.on('test-printer', async (payload = {}) => {
             const iface = payload.interface || ctx.printerInterface;
+            const runPrint = typeof ctx.enqueuePrintJob === 'function' ? ctx.enqueuePrintJob : (fn => fn());
             try {
-                if (iface && iface !== ctx.printerInterface) {
-                    ctx.initPrinter(iface);
-                }
-                if (!ctx.printer) {
-                    socket.emit('printer-test-result', { ok: false, message: 'Máy in chưa sẵn sàng. Kiểm tra cấu hình / driver.' });
-                    return;
-                }
-                const connected = await ctx.printer.isPrinterConnected();
-                if (!connected) {
-                    socket.emit('printer-test-result', { ok: false, message: `Không kết nối được: ${iface}` });
-                    return;
-                }
-                // In bill test ngắn
-                ctx.printer.clear();
-                ctx.printer.alignCenter();
-                ctx.printer.println('TEST PRINTER OK');
-                ctx.printer.println(String(iface || ''));
-                ctx.printer.cut();
-                await ctx.printer.execute();
-                socket.emit('printer-test-result', { ok: true, message: `Kết nối OK: ${iface}` });
+                await runPrint(async () => {
+                    if (iface && iface !== ctx.printerInterface) {
+                        ctx.initPrinter(iface);
+                    }
+                    if (!ctx.printer) {
+                        socket.emit('printer-test-result', { ok: false, message: 'Máy in chưa sẵn sàng. Kiểm tra cấu hình / driver.' });
+                        return;
+                    }
+                    const connected = await ctx.printer.isPrinterConnected();
+                    if (!connected) {
+                        socket.emit('printer-test-result', { ok: false, message: `Không kết nối được: ${iface}` });
+                        return;
+                    }
+                    // In bill test ngắn
+                    ctx.printer.clear();
+                    ctx.printer.alignCenter();
+                    ctx.printer.println('TEST PRINTER OK');
+                    ctx.printer.println(String(iface || ''));
+                    ctx.printer.cut();
+                    await ctx.printer.execute();
+                    socket.emit('printer-test-result', { ok: true, message: `Kết nối OK: ${iface}` });
+                });
             } catch (err) {
                 console.error('>>> test-printer failed:', err.message);
                 socket.emit('printer-test-result', { ok: false, message: err.message || 'Lỗi test máy in' });

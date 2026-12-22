@@ -345,7 +345,7 @@
             border-radius: 10px;
             background: #f2f4f7;
             color: #667085;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         .nav-key img {
@@ -865,7 +865,7 @@
         }
 
         .overview-mini-label {
-            font-size: 11px;
+            font-size: 12px;
             color: #64748b;
             font-weight: 700;
         }
@@ -888,7 +888,7 @@
 
         .overview-mini-note {
             margin-top: 5px;
-            font-size: 10px;
+            font-size: 12px;
             color: #9aa7bd;
             white-space: nowrap;
             overflow: hidden;
@@ -956,7 +956,7 @@
             border: 1px solid #fee2e2;
             border-radius: 999px;
             padding: 4px 10px;
-            font-size: 11px;
+            font-size: 12px;
             color: #475569;
             background: rgba(255, 255, 255, 0.82);
         }
@@ -998,7 +998,7 @@
 
         .overview-trend-chart .overview-bar {
             min-width: 30px;
-            font-size: 11px;
+            font-size: 12px;
             color: #64748b;
         }
 
@@ -1177,7 +1177,7 @@
         #chat-feed::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 12px; }
 
         .badge {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 700;
             border-radius: 999px;
             padding: 3px 8px;
@@ -1228,7 +1228,7 @@
             align-items: center;
             gap: 8px;
             color: #64748b;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 700;
         }
 
@@ -1432,7 +1432,7 @@
             padding: 6px 10px;
             background: rgba(248, 113, 113, 0.12);
             color: #991b1b;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
             letter-spacing: 0.04em;
             text-transform: uppercase;
@@ -1538,7 +1538,7 @@
 
         .live-stat span {
             color: #64748b;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
             text-transform: uppercase;
             letter-spacing: 0.04em;
@@ -1572,7 +1572,7 @@
             background: var(--brand-soft);
             color: var(--brand-strong);
             padding: 5px 9px;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 900;
             letter-spacing: 0.06em;
             text-transform: uppercase;
@@ -1612,7 +1612,7 @@
             background: #fff1f2;
             color: #E8002D;
             padding: 6px 10px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
         }
 
@@ -1732,7 +1732,7 @@
         .live-order-card-head p {
             margin-top: 2px;
             color: #64748b;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 800;
         }
 
@@ -1759,7 +1759,7 @@
         .live-order-card-foot span {
             display: block;
             color: #94a3b8;
-            font-size: 9px;
+            font-size: 12px;
             font-weight: 900;
             line-height: 1.2;
             text-transform: uppercase;
@@ -1770,7 +1770,7 @@
             overflow: hidden;
             margin-top: 3px;
             color: #0f172a;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -1784,7 +1784,7 @@
             background: #f8fafc;
             color: #334155;
             border: 1px solid #e2e8f0;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 900;
         }
 
@@ -1810,7 +1810,7 @@
         .live-order-item strong {
             display: block;
             color: #0f172a;
-            font-size: 11px;
+            font-size: 12px;
             line-height: 15px;
             font-weight: 900;
         }
@@ -1819,7 +1819,7 @@
             display: block;
             margin-top: 2px;
             color: #94a3b8;
-            font-size: 9px;
+            font-size: 12px;
             font-weight: 800;
         }
 
@@ -1829,7 +1829,7 @@
 
         .live-order-comment-price {
             color: #E8002D;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
             white-space: nowrap;
         }
@@ -2309,7 +2309,7 @@
             border-radius: 8px;
             background: #f2f4f7;
             color: #667085;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         .theme-dot {
@@ -2340,7 +2340,7 @@
             color: #059669;
             border-radius: 999px;
             padding: 6px 12px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 900;
             white-space: nowrap;
         }
@@ -3638,7 +3638,7 @@
                 justify-content: center;
                 gap: 3px;
                 color: #64748b;
-                font-size: 10px;
+                font-size: 12px;
                 font-weight: 800;
             }
 

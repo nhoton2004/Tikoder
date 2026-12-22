@@ -188,7 +188,6 @@ button.bg-purple-600,
 .panel .text-gray-500,
 .panel .text-gray-400,
 .panel .text-slate-500,
-.panel .text-xs,
 .customers-table thead,
 .customers-table td,
 .customers-table th {
@@ -394,7 +393,7 @@ textarea:disabled {
 
 /* Settings subsection label (inside card body) */
 .settings-subsection-label {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -435,7 +434,7 @@ textarea:disabled {
 
 /* API key status text */
 .settings-key-status {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     margin-top: 6px;
     padding-left: 2px;
@@ -476,7 +475,7 @@ textarea:disabled {
     color: #334155;
 }
 .settings-status-item-desc {
-    font-size: 11px;
+    font-size: 12px;
     color: #8ba0c8;
 }
 [data-theme="light"] .settings-status-item-desc {
@@ -491,7 +490,7 @@ textarea:disabled {
 
 /* Status badges */
 .settings-status-badge {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 900;
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -535,7 +534,7 @@ textarea:disabled {
     border: 1px solid rgba(255,255,255,0.12);
     padding: 6px 14px;
     border-radius: 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     cursor: pointer;
     display: inline-flex;
@@ -599,7 +598,7 @@ textarea:disabled {
     color: #0f172a;
 }
 .settings-status-cell-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     color: #8ba0c8;
     display: block;
@@ -612,7 +611,7 @@ textarea:disabled {
 /* Export button small description */
 .settings-export-btn small {
     display: block;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 500;
     opacity: 0.7;
     margin-top: 1px;
@@ -1490,7 +1489,7 @@ body[data-view="live"] .live-stat {
 
 body[data-view="live"] .live-stat span:first-child {
     color: #6b2d35 !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 950 !important;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1542,7 +1541,7 @@ body[data-view="live"] .live-status-chip {
     background: #ffe8ef !important;
     color: #E8002D !important;
     padding: 0 12px;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 body[data-view="live"] .live-status-chip span {
@@ -1614,7 +1613,7 @@ body[data-view="live"] .live-quick-actions {
 
 body[data-view="live"] .live-quick-actions > span {
     color: #6b2d35;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 950;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1695,9 +1694,10 @@ body[data-view="live"] .live-panel-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     border-bottom: 1px solid #edf0f3;
-    padding: 0 12px;
+    padding: 6px 12px;
 }
 
 [data-theme="dark"] body[data-view="live"] .live-panel-head {
@@ -1711,8 +1711,9 @@ body[data-view="live"] .live-panel-head h3 {
     margin: 0;
     color: #101828 !important;
     font-size: 14px !important;
-    line-height: 1;
+    line-height: 1.2;
     font-weight: 950;
+    white-space: nowrap;
 }
 
 [data-theme="dark"] body[data-view="live"] .live-panel-head h3 {
@@ -1731,7 +1732,7 @@ body[data-view="live"] .live-count-pill {
     background: #fff0f4 !important;
     color: #E8002D !important;
     padding: 0 10px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 950 !important;
 }
 
@@ -1842,12 +1843,33 @@ body[data-view="live"] .chat-row {
     box-shadow: none !important;
 }
 
-body[data-view="live"] .chat-row .bg-red-500,
 body[data-view="live"] .chat-row button {
     min-height: 28px;
     border-radius: 6px !important;
+}
+
+body[data-view="live"] .chat-row button.bg-red-500 {
     background: #E8002D !important;
     color: #fff !important;
+}
+
+body[data-view="live"] .chat-row button[data-source-message-id]:disabled,
+body[data-view="live"] .chat-row button.badge.bg-amber-900 {
+    background: #78350f !important;
+    border: 1px solid #451a03 !important;
+    color: #fff !important;
+    opacity: 1 !important;
+    cursor: default !important;
+}
+
+body[data-view="live"] .chat-row button[data-reprint-comment="1"] {
+    background: #fff !important;
+    border: 1px solid #fca5a5 !important;
+    color: #dc2626 !important;
+}
+
+body[data-view="live"] .chat-row button[data-reprint-comment="1"]:hover {
+    background: #fef2f2 !important;
 }
 
 body[data-view="live"] .live-orders-grid {
@@ -1977,7 +1999,7 @@ body[data-view="orders"] .orders-current-panel .live-count-pill {
     background: #fff0f4 !important;
     color: #E8002D !important;
     padding: 0 10px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 950 !important;
 }
 
@@ -2620,8 +2642,7 @@ body[data-view="live"] .content-area {
 
 [data-theme="dark"] .panel .text-gray-500,
 [data-theme="dark"] .panel .text-gray-400,
-[data-theme="dark"] .panel .text-slate-500,
-[data-theme="dark"] .panel .text-xs {
+[data-theme="dark"] .panel .text-slate-500 {
     color: var(--text-secondary) !important;
 }
 
@@ -2984,7 +3005,7 @@ body[data-view="live"] .live-workspace.is-orders-collapsed {
     background: #f3f4f6;
     color: #28313c;
     padding: 0 9px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 950;
     white-space: nowrap;
     cursor: pointer;
@@ -3047,7 +3068,7 @@ body[data-view="live"] .live-current-orders-panel .live-count-pill {
 /* Filter buttons */
 .customer-filter-btn {
     padding: 5px 12px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     border-radius: 20px;
     border: 1px solid #e4e7ec;
@@ -3105,7 +3126,7 @@ body[data-view="live"] .live-current-orders-panel .live-count-pill {
     align-items: center;
     padding: 2px 8px;
     border-radius: 9999px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.03em;
@@ -3235,7 +3256,7 @@ body[data-view="live"] .live-current-orders-panel .live-count-pill {
     align-items: center;
     justify-content: center;
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
-    font-size: 10px;
+    font-size: 12px;
     margin-left: auto;
     width: 16px;
     height: 16px;
@@ -3541,7 +3562,7 @@ body[data-view="live"] .live-stat > div {
 
 body[data-view="live"] .live-stat span:first-child {
     color: #64748b !important;
-    font-size: 10px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     letter-spacing: 0;
 }
@@ -3671,5 +3692,206 @@ body[data-view="live"] #user-avatar {
     body[data-view="live"] #user-name,
     body[data-view="live"] #user-email {
         display: none !important;
+    }
+}
+
+
+/* ==========================================================================
+   UX Audit & WCAG 2.1 AA Accessibility Enhancements
+   ========================================================================== */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.overview-bar-spacer {
+    display: block;
+    height: 16px;
+}
+
+/* Primary Above-the-Fold CTA (Von Restorff Effect & WCAG AA >= 6.0:1) */
+.topbar-primary-cta,
+html[data-theme] body[data-view] .topbar-primary-cta {
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    background-color: #c80026 !important;
+    background-image: linear-gradient(135deg, #d40028 0%, #b30021 100%) !important;
+    border: 1px solid #a3001e !important;
+    color: #ffffff !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    box-shadow: 0 4px 12px rgba(200, 0, 38, 0.24) !important;
+    white-space: nowrap !important;
+}
+.topbar-primary-cta:hover,
+html[data-theme] body[data-view] .topbar-primary-cta:hover {
+    background-color: #a80020 !important;
+    background-image: linear-gradient(135deg, #b80024 0%, #99001c 100%) !important;
+}
+body[data-view="live"] #topbar-start-live-cta {
+    display: none !important;
+}
+
+/* Secondary Topbar Session Button clean hierarchy */
+.topbar-session-btn,
+html[data-theme="light"] body[data-view] .topbar-session-btn {
+    min-height: 38px !important;
+    padding: 0 12px !important;
+    border-radius: 10px !important;
+    background-color: #ffffff !important;
+    color: #344054 !important;
+    border: 1px solid #d0d5dd !important;
+    font-size: 12px !important;
+}
+
+/* Solid background-color fallbacks on gradient action buttons for WCAG contrast */
+button.bg-red-500,
+button.bg-red-600 {
+    background-color: #c80026 !important;
+    color: #ffffff !important;
+}
+button.bg-emerald-600 {
+    background-color: #047857 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+}
+button.bg-blue-600 {
+    background-color: #1d4ed8 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+}
+button.bg-purple-600 {
+    background-color: #6d28d9 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+}
+button.bg-slate-800 {
+    background-color: #1e293b !important;
+    background-image: none !important;
+    color: #ffffff !important;
+}
+
+/* High-contrast text utilities (Light & Dark modes, >= 4.5:1) */
+html[data-theme="light"] .text-gray-400,
+html[data-theme="light"] .text-slate-600,
+.sidebar .text-gray-400,
+.sidebar .text-slate-600,
+.overview-mini-note,
+.settings-status-item-desc {
+    color: #475467 !important;
+}
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .overview-mini-note,
+html[data-theme="dark"] .settings-status-item-desc {
+    color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .text-blue-800 { color: #1e40af !important; }
+html[data-theme="dark"] .text-blue-800 { color: #93c5fd !important; }
+html[data-theme="light"] .text-rose-800,
+html[data-theme="light"] .text-red-700 { color: #9f1239 !important; }
+html[data-theme="dark"] .text-rose-800,
+html[data-theme="dark"] .text-red-700 { color: #fda4af !important; }
+
+/* Active brand-soft pills & nav items: #b30021 on #ffe8ef = 6.18:1 contrast */
+html[data-theme="light"] .menu-item.active,
+html[data-theme="light"] .menu-item.active .menu-label,
+html[data-theme="light"] .mobile-nav-item.active,
+html[data-theme="light"] .overview-range-btn.active,
+html[data-theme="light"] .overview-range-btn.bg-red-50,
+html[data-theme="light"] .live-status-chip,
+html[data-theme="light"] .live-count-pill,
+html[data-theme="light"] .language-option.active,
+html[data-theme="light"] .language-option.active .language-code,
+html[data-theme="light"] .language-option.active .material-symbols-outlined,
+html[data-theme="light"] .theme-option.active,
+html[data-theme="light"] .badge-missing-address,
+html[data-theme="light"] .customer-action-btn.bg-red-50 {
+    background-color: #ffe8ef !important;
+    color: #b30021 !important;
+}
+
+html[data-theme="light"] body[data-view="live"] #page-title {
+    color: #b30021 !important;
+}
+
+html[data-theme="light"] #theme-status-label {
+    color: #047857 !important;
+}
+
+html[data-theme="light"] .language-option:not(.active),
+html[data-theme="light"] .language-option:not(.active) span,
+html[data-theme="light"] .theme-option:not(.active),
+html[data-theme="light"] .theme-option:not(.active) span {
+    color: #334155 !important;
+}
+
+html[data-theme="light"] a.text-red-500,
+html[data-theme="light"] button.text-red-500,
+html[data-theme="light"] span.text-red-500,
+html[data-theme="light"] body[data-view] .live-count-pill,
+html[data-theme="light"] .settings-card-head .material-symbols-outlined,
+html[data-theme="light"] .settings-side-title .material-symbols-outlined {
+    color: #b30021 !important;
+}
+
+/* Keep .text-xs >= 12px even when mobile root html font-size scales down, and prevent 24h chart grid blowout */
+@media screen {
+    .text-xs {
+        font-size: max(12px, 0.75rem) !important;
+    }
+    .bento-chart,
+    .bento-list,
+    .overview-chart {
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+    .overview-chart {
+        overflow-x: auto !important;
+    }
+}
+
+html[data-theme="light"] body[data-view] :is(.menu-item.active, .menu-item:hover,
+    .mobile-nav-item.active, .overview-range-btn.active,
+    .overview-range-btn.bg-red-50, .language-option.active,
+    .theme-option.active, .live-status-chip, .live-count-pill,
+    .live-script-label, .feature-eyebrow) {
+    background-color: #ffe8ef !important;
+    color: #b30021 !important;
+}
+
+html[data-theme="light"] body[data-view] :is(.user-menu-action.danger,
+    .live-order-card button.danger, .live-order-item-actions button:first-child,
+    .live-order-card-foot strong, .live-order-comment-price) {
+    color: #b30021 !important;
+}
+
+html[data-theme="light"] body[data-view] .bg-emerald-100.text-emerald-700,
+html[data-theme="light"] .bg-emerald-100.text-emerald-700 {
+    color: #065f46 !important;
+}
+html[data-theme="light"] body[data-view] .bg-amber-100.text-amber-700,
+html[data-theme="light"] .bg-amber-100.text-amber-700 {
+    color: #92400e !important;
+}
+#batch-action-bar.opacity-0 {
+    display: none !important;
+}
+@media (max-width: 420px) {
+    body[data-view="live"] .live-stat,
+    body[data-view="live"] .live-stat > div {
+        min-width: 0 !important;
+    }
+    body[data-view="live"] .live-stat span:first-child {
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
     }
 }

@@ -90,7 +90,7 @@
     
     .mobile-nav-item {
         min-height: 48px !important;
-        font-size: 9px !important;
+        font-size: 12px !important;
         border-radius: 10px !important;
         color: #64748b !important;
         display: flex !important;
@@ -153,7 +153,7 @@
         flex: 1 1 0% !important;
         text-align: center !important;
         padding: 6px 2px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         min-height: 36px !important;
         line-height: 1.2 !important;
     }
@@ -188,7 +188,7 @@
     }
     
     .overview-mini-label {
-        font-size: 10px !important;
+        font-size: 12px !important;
         white-space: nowrap !important;
         overflow: hidden !important;
         text-overflow: ellipsis !important;
@@ -207,7 +207,7 @@
     }
     
     .overview-mini-note {
-        font-size: 8px !important;
+        font-size: 12px !important;
         margin-top: 2px !important;
         white-space: nowrap !important;
     }
@@ -298,7 +298,7 @@
         max-width: 110px !important;
         min-height: 36px !important;
         border-radius: 8px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
         font-weight: 800 !important;
         justify-content: center !important;
         display: inline-flex !important;
@@ -343,7 +343,7 @@
         font-size: 16px !important;
     }
     body[data-view="live"] .live-stat span {
-        font-size: 11px !important;
+        font-size: 12px !important;
     }
     
     .live-connect-bar {
@@ -386,7 +386,7 @@
     }
     .live-panel-head #orders-search {
         width: 140px !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
     }
     .live-panel-head #orders-search:focus {
         width: 100% !important;

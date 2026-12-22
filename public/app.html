@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>TikTok Order Dashboard</title>
+    <meta name="description" content="TikTok Order Dashboard (Tikoder) — Quản lý chốt đơn TikTok Live thời gian thực, in hóa đơn nhiệt 80mm, quản lý khách hàng, đi đơn và thống kê doanh thu.">
     <meta name="theme-color" content="#0B1020">
     <script>
         (() => {
@@ -31,11 +32,11 @@
     </button>
     <div class="font-bold text-lg ml-2 truncate">TikTok Order</div>
     <div class="flex-1"></div>
-    <button onclick="showLiveSessions()" class="mr-2 px-2.5 py-1 bg-red-500 hover:bg-red-600 active:scale-95 text-white rounded-xl flex items-center gap-1 text-xs font-bold shadow-sm transition-all" title="Lịch sử Phiên Live" aria-label="Lịch sử Phiên Live">
+    <button onclick="showLiveSessions()" class="mr-2 px-2.5 py-1 bg-red-600 hover:bg-red-700 active:scale-95 text-white rounded-xl flex items-center gap-1 text-xs font-bold shadow-sm transition-all" title="Lịch sử Phiên Live" aria-label="Lịch sử Phiên Live">
         <img src="/icons/receipt-text.svg" alt="" width="14" height="14" class="brightness-0 invert">
         <span>Lịch sử</span>
     </button>
-    <button id="mobile-connect-btn" class="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 hidden">
+    <button id="mobile-connect-btn" type="button" aria-label="Kết nối Phiên Live" title="Kết nối Phiên Live" class="p-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 hidden">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
     </button>
 </div>
@@ -46,7 +47,7 @@
                 <div class="brand-mark">TO</div>
                 <div class="brand-copy">
                     <div class="font-black text-2xl leading-6 text-red-600">TikTok Order</div>
-                    <div class="text-[11px] text-gray-400">Dashboard</div>
+                    <div class="text-xs text-slate-600 dark:text-zinc-400 font-medium">Dashboard</div>
                 </div>
             </div>
 
@@ -65,7 +66,7 @@
                             </span>
                             <span class="menu-label min-w-0 truncate font-medium">Quản lý Đơn</span>
                         </div>
-                        <span class="menu-arrow shrink-0 transition-transform duration-200 text-xs text-gray-400">▼</span>
+                        <span class="menu-arrow shrink-0 transition-transform duration-200 text-xs text-slate-600 dark:text-zinc-400">▼</span>
                     </button>
                     <div id="menu-orders-submenu" class="menu-submenu collapsed space-y-1 mt-1">
                         <button class="menu-item menu-sub-item w-full text-left" data-view="orders" data-tooltip="Đơn hàng"><span class="nav-key"><img src="/icons/receipt-text.svg" alt=""></span><span class="menu-label min-w-0 truncate" data-i18n="menu.orders">Đơn hàng</span></button>
@@ -81,7 +82,7 @@
                             <span class="nav-key"><img src="/icons/settings.svg" alt=""></span>
                             <span class="menu-label min-w-0 truncate font-medium" data-i18n="menu.settings">Cài đặt</span>
                         </div>
-                        <span class="menu-arrow shrink-0 transition-transform duration-200 text-xs text-gray-400">▼</span>
+                        <span class="menu-arrow shrink-0 transition-transform duration-200 text-xs text-slate-600 dark:text-zinc-400">▼</span>
                     </button>
                     <div id="menu-settings-submenu" class="menu-submenu collapsed space-y-1 mt-1">
                         <button class="menu-item menu-sub-item w-full text-left" data-view="settings-appearance" data-settings-route="appearance" data-tooltip="Giao diện"><span class="nav-key"><img src="/icons/settings.svg" alt=""></span><span class="menu-label min-w-0 truncate" data-i18n="settings.navAppearance">Giao diện</span></button>
@@ -98,14 +99,14 @@
                         <img id="user-avatar" src="" alt="avatar" class="w-7 h-7 rounded-full border border-gray-300 hidden">
                         <div class="leading-tight">
                             <div id="user-name" class="text-[12px] font-bold text-gray-700 max-w-[140px] truncate">Tài khoản</div>
-                            <div id="user-email" class="text-[10px] text-gray-400 max-w-[140px] truncate">...</div>
+                            <div id="user-email" class="text-xs text-slate-600 dark:text-zinc-400 max-w-[140px] truncate">...</div>
                         </div>
                     </button>
                     <div id="user-menu-dropdown" class="user-menu-dropdown hidden">
                         <div class="user-menu-profile">
                             <p id="user-menu-name" class="font-bold text-sm text-slate-800 truncate">Tài khoản</p>
                             <p id="user-menu-email" class="text-xs text-gray-500 truncate">...</p>
-                            <p id="user-menu-role" class="text-[11px] text-gray-400 mt-1"></p>
+                            <p id="user-menu-role" class="text-xs text-slate-600 dark:text-zinc-400 mt-1"></p>
                         </div>
                         <div class="user-menu-actions">
                             <button type="button" onclick="switchView('settings')" class="user-menu-action" data-i18n="menu.settings">Cài đặt</button>
@@ -137,9 +138,13 @@
                         <img src="/icons/receipt-text.svg" alt="" width="14" height="14">
                         <span>Lưu phiên</span>
                     </button>
-                    <button onclick="showLiveSessions()" class="topbar-session-btn p-2 bg-red-500 border border-red-600 rounded-xl flex items-center gap-1 text-white" title="Lịch sử Phiên Live" aria-label="Lịch sử Phiên Live">
+                    <button id="topbar-start-live-cta" onclick="switchView('live')" type="button" class="topbar-primary-cta px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-white text-xs font-bold shadow-sm transition-colors" title="Kết nối Phiên Live" aria-label="Kết nối Phiên Live">
+                        <img src="/icons/radio-tower.svg" alt="" width="14" height="14" class="brightness-0 invert shrink-0">
+                        <span data-i18n="ov.actionLive">Kết nối Live</span>
+                    </button>
+                    <button onclick="showLiveSessions()" type="button" class="topbar-session-btn p-2 bg-red-600 border border-red-700 rounded-xl flex items-center gap-1.5 text-white" title="Lịch sử Phiên Live" aria-label="Lịch sử Phiên Live">
                         <img src="/icons/receipt-text.svg" alt="" width="14" height="14">
-                        <span class="text-[11px] font-bold">Lịch sử</span>
+                        <span class="text-xs font-bold">Lịch sử</span>
                     </button>
                     <div id="topbar-user-menu-slot" class="topbar-user-menu-slot"></div>
                 </div>
@@ -161,8 +166,10 @@
                                         <button type="button" class="overview-range-btn px-3 py-2 bg-white border border-gray-200 rounded-xl font-bold" data-range="30" data-i18n="ov.last30">30 ngày</button>
                                     </div>
                                     <div class="overview-controls-dates flex gap-2">
-                                        <input id="overview-start" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" class="px-3 py-2 bg-white border border-gray-200 rounded-xl">
-                                        <input id="overview-end" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" class="px-3 py-2 bg-white border border-gray-200 rounded-xl">
+                                        <label for="overview-start" class="sr-only">Từ ngày</label>
+                                        <input id="overview-start" type="text" inputmode="numeric" aria-label="Từ ngày" title="Từ ngày (dd/mm/yyyy)" placeholder="dd/mm/yyyy" class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs">
+                                        <label for="overview-end" class="sr-only">Đến ngày</label>
+                                        <input id="overview-end" type="text" inputmode="numeric" aria-label="Đến ngày" title="Đến ngày (dd/mm/yyyy)" placeholder="dd/mm/yyyy" class="px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs">
                                     </div>
                                 </div>
                             </div>
@@ -235,7 +242,7 @@
                             <div class="panel p-4 bento-list bento-list-latest">
                                 <div class="flex items-center justify-between mb-3">
                                     <h3 class="font-black text-2xl" data-i18n="ov.latestOrders">Đơn mới nhất</h3>
-                                    <button class="text-red-500 text-xs font-bold" data-i18n="ov.viewAll">Xem tất cả</button>
+                                    <button type="button" onclick="switchView('orders')" class="text-red-700 hover:text-red-800 dark:text-rose-400 text-xs font-bold" data-i18n="ov.viewAll">Xem tất cả</button>
                                 </div>
                                 <div class="latest-orders-table-wrap overflow-x-auto">
                                     <table class="w-full text-xs">
@@ -283,7 +290,7 @@
                         <div class="live-connect-bar">
                             <span class="live-status-chip"><span></span> TikTok Live</span>
                             <div class="live-connect-row">
-                                <input id="tiktok-id" type="text" placeholder="Nhập ID TikTok chủ Live để kết nối...">
+                                <input id="tiktok-id" type="text" aria-label="ID TikTok chủ Live" placeholder="Nhập ID TikTok chủ Live để kết nối...">
                                 <div class="live-session-actions" role="group" aria-label="Điều khiển phiên Live">
                                     <button id="btn-connect" type="button" data-i18n="live.connectBtn"><span class="material-symbols-outlined">link</span> Bắt đầu Live</button>
                                     <button id="btn-end-live" type="button" class="bg-red-600 text-white px-3 py-2 rounded-lg font-bold disabled:opacity-50" data-i18n="actions.saveSession" disabled>Kết thúc Live</button>
@@ -313,7 +320,7 @@
                         <section id="live-current-orders-panel" class="live-panel live-orders-panel live-current-orders-panel" data-current-orders-panel>
                             <div class="live-panel-head">
                                 <div class="flex items-center gap-2">
-                                    <input type="checkbox" id="live-select-all-orders-checkbox" onclick="toggleAllOrdersSelect(event)" class="rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer">
+                                    <input type="checkbox" id="live-select-all-orders-checkbox" aria-label="Chọn tất cả đơn phiên live" onclick="toggleAllOrdersSelect(event)" class="rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer">
                                     <h3 data-i18n="orders.current"><span class="material-symbols-outlined">local_mall</span> Đơn đang chốt</h3>
                                 </div>
                                 <div class="live-panel-actions">
@@ -349,13 +356,13 @@
                             <section id="section-current-orders" class="live-panel live-orders-panel orders-current-panel" data-current-orders-panel>
                                 <div class="live-panel-head">
                                     <div class="flex items-center gap-2">
-                                        <input type="checkbox" id="manual-select-all-orders-checkbox" onclick="toggleAllOrdersSelect(event)" class="rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer">
+                                        <input type="checkbox" id="manual-select-all-orders-checkbox" aria-label="Chọn tất cả đơn hàng" onclick="toggleAllOrdersSelect(event)" class="rounded border-gray-300 dark:border-zinc-700 text-red-600 focus:ring-red-500 cursor-pointer">
                                         <h3 data-i18n="orders.current"><span class="material-symbols-outlined">local_mall</span> Đơn đang chốt</h3>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <div style="position:relative; display:flex; align-items:center;">
-                                            <span class="material-symbols-outlined" style="position:absolute; left:10px; font-size:16px; color:#9ca3af; pointer-events:none;">search</span>
-                                            <input id="orders-search" type="search" placeholder="Tìm khách hàng..." style="padding:6px 10px 6px 32px; border:1px solid #374151; border-radius:10px; font-size:12px; font-weight:600; background:#1f2937; color:#f9fafb; width:180px; outline:none;" oninput="filterOrdersGrid(this.value)">
+                                            <span class="material-symbols-outlined" style="position:absolute; left:10px; font-size:16px; color:#475467; pointer-events:none;">search</span>
+                                            <input id="orders-search" type="search" aria-label="Tìm khách hàng trong đơn hàng" placeholder="Tìm khách hàng..." style="padding:6px 10px 6px 32px; border:1px solid #374151; border-radius:10px; font-size:12px; font-weight:600; background:#1f2937; color:#f9fafb; width:180px; outline:none;" oninput="filterOrdersGrid(this.value)">
                                         </div>
                                         <span id="live-orders-count" class="live-count-pill" data-current-orders-count>0 đơn - 0đ</span>
                                     </div>
@@ -388,7 +395,7 @@
                                 <div class="panel p-4">
                                     <div class="flex flex-col md:flex-row items-center justify-between gap-3">
                                         <div class="relative w-full md:max-w-xs">
-                                            <input id="delivery-sessions-search" type="search" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" style="padding-left: 2.25rem" placeholder="Tìm kiếm phiên live..." oninput="filterDeliverySessions(this.value)">
+                                            <input id="delivery-sessions-search" type="search" aria-label="Tìm kiếm phiên live để đi đơn" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" style="padding-left: 2.25rem" placeholder="Tìm kiếm phiên live..." oninput="filterDeliverySessions(this.value)">
                                             <svg class="pointer-events-none text-gray-400" style="position: absolute; left: 0.75rem; top: 50%; width: 1rem; height: 1rem; transform: translateY(-50%)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                 <circle cx="11" cy="11" r="6"></circle>
                                                 <path d="m16 16 4 4"></path>
@@ -411,7 +418,7 @@
                                             <thead class="bg-white border-b text-xs text-gray-500">
                                                 <tr>
                                                     <th class="p-3 text-center w-12">
-                                                        <input type="checkbox" id="delivery-select-all-sessions" class="w-4 h-4 rounded border-gray-300" onchange="toggleSelectAllDeliverySessions(this.checked)">
+                                                        <input type="checkbox" id="delivery-select-all-sessions" aria-label="Chọn tất cả phiên live" class="w-4 h-4 rounded border-gray-300" onchange="toggleSelectAllDeliverySessions(this.checked)">
                                                     </th>
                                                     <th class="p-3 text-left">Phiên Live</th>
                                                     <th class="p-3 text-left">Ngày bắt đầu</th>
@@ -462,7 +469,7 @@
                                                 <thead class="bg-white border-b text-xs text-gray-500">
                                                     <tr>
                                                         <th class="p-3 text-center w-12">
-                                                            <input type="checkbox" id="delivery-select-all-checkbox" class="w-4 h-4 rounded border-gray-300">
+                                                            <input type="checkbox" id="delivery-select-all-checkbox" aria-label="Chọn tất cả đơn xuất vận chuyển" class="w-4 h-4 rounded border-gray-300">
                                                         </th>
                                                         <th class="p-3 text-left">Khách hàng</th>
                                                         <th class="p-3 text-left">TikTok</th>
@@ -486,38 +493,38 @@
                                         <div class="space-y-3">
                                             <div>
                                                 <label class="block text-xs font-bold text-gray-600 mb-1">CHỌN LOẠI ĐỊA CHỈ SPX</label>
-                                                <select id="delivery-opt-address-system" onchange="renderDeliveryPreviewTable()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white">
+                                                <select id="delivery-opt-address-system" aria-label="Hệ thống địa chỉ xuất đơn" onchange="renderDeliveryPreviewTable()" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white">
                                                     <option value="new" selected>Địa chỉ MỚI (2 cấp)</option>
                                                     <option value="old">Địa chỉ CŨ (3 cấp)</option>
                                                 </select>
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-bold text-gray-600 mb-1">PHÍ VẬN CHUYỂN THU KHÁCH (đ)</label>
-                                                <input type="number" id="delivery-opt-ship" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Mặc định 0đ">
+                                                <input type="number" id="delivery-opt-ship" aria-label="Phí vận chuyển mặc định" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Mặc định 0đ">
                                             </div>
                                             <div>
                                                 <label class="block text-xs font-bold text-gray-600 mb-1">TRỌNG LƯỢNG MẶC ĐỊNH (kg)</label>
-                                                <input type="number" id="delivery-opt-weight" step="0.01" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Mặc định 0.5kg">
+                                                <input type="number" id="delivery-opt-weight" aria-label="Khối lượng kiện hàng (kg)" step="0.01" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="Mặc định 0.5kg">
                                             </div>
                                             
                                             <div class="grid grid-cols-3 gap-2">
                                                 <div>
-                                                    <label class="block text-[10px] font-bold text-gray-500 mb-1">DÀI (cm)</label>
-                                                    <input type="number" id="delivery-opt-length" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="20">
+                                                    <label class="block text-xs font-bold text-gray-500 mb-1">DÀI (cm)</label>
+                                                    <input type="number" id="delivery-opt-length" aria-label="Chiều dài kiện hàng (cm)" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="20">
                                                 </div>
                                                 <div>
-                                                    <label class="block text-[10px] font-bold text-gray-500 mb-1">RỘNG (cm)</label>
-                                                    <input type="number" id="delivery-opt-width" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="10">
+                                                    <label class="block text-xs font-bold text-gray-500 mb-1">RỘNG (cm)</label>
+                                                    <input type="number" id="delivery-opt-width" aria-label="Chiều rộng kiện hàng (cm)" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="10">
                                                 </div>
                                                 <div>
-                                                    <label class="block text-[10px] font-bold text-gray-500 mb-1">CAO (cm)</label>
-                                                    <input type="number" id="delivery-opt-height" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="10">
+                                                    <label class="block text-xs font-bold text-gray-500 mb-1">CAO (cm)</label>
+                                                    <input type="number" id="delivery-opt-height" aria-label="Chiều cao kiện hàng (cm)" class="w-full border border-gray-300 rounded-xl px-2 py-2 text-xs font-semibold" placeholder="10">
                                                 </div>
                                             </div>
 
                                             <div>
                                                 <label class="block text-xs font-bold text-gray-600 mb-1">HÌNH THỨC THANH TOÁN</label>
-                                                <select id="delivery-opt-payment" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white">
+                                                <select id="delivery-opt-payment" aria-label="Hình thức thanh toán cước" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-semibold bg-white">
                                                     <option value="Người gửi trả">Người gửi trả (Shop trả phí ship)</option>
                                                     <option value="Người nhận trả">Người nhận trả (Thu khách phí ship)</option>
                                                 </select>
@@ -540,75 +547,75 @@
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Trọng lượng mặc định (kg)</label>
-                                        <input type="number" step="0.01" id="delivery-def-weight" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 0.5">
+                                        <input type="number" step="0.01" id="delivery-def-weight" aria-label="Khối lượng mặc định (kg)" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 0.5">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Phí vận chuyển thu khách (đ)</label>
-                                        <input type="number" id="delivery-def-ship" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 30000">
+                                        <input type="number" id="delivery-def-ship" aria-label="Tiền thu hộ phí ship mặc định" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 30000">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Chiều dài (cm)</label>
-                                        <input type="number" id="delivery-def-length" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="20">
+                                        <input type="number" id="delivery-def-length" aria-label="Chiều dài mặc định (cm)" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="20">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Chiều rộng (cm)</label>
-                                        <input type="number" id="delivery-def-width" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="10">
+                                        <input type="number" id="delivery-def-width" aria-label="Chiều rộng mặc định (cm)" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="10">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Chiều cao (cm)</label>
-                                        <input type="number" id="delivery-def-height" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="10">
+                                        <input type="number" id="delivery-def-height" aria-label="Chiều cao mặc định (cm)" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="10">
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Loại địa chỉ mặc định</label>
-                                        <select id="delivery-def-address-system" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <select id="delivery-def-address-system" aria-label="Hệ thống địa chỉ mặc định" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
                                             <option value="new" selected>Địa chỉ MỚI (2 cấp)</option>
                                             <option value="old">Địa chỉ CŨ (3 cấp)</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Phương thức thanh toán mặc định</label>
-                                        <select id="delivery-def-payment" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <select id="delivery-def-payment" aria-label="Tùy chọn thanh toán mặc định" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
                                             <option value="Người gửi trả">Người gửi trả</option>
                                             <option value="Người nhận trả">Người nhận trả</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Cho phép thử hàng</label>
-                                        <select id="delivery-def-allow-try" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <select id="delivery-def-allow-try" aria-label="Cho phép thử hàng" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
                                             <option value="Y">Có (Cho phép thử hàng)</option>
                                             <option value="N">Không (Không cho phép thử)</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Chỉ xem hàng, không thử</label>
-                                        <select id="delivery-def-view-only" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <select id="delivery-def-view-only" aria-label="Cho xem hàng không thử" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
                                             <option value="Y">Có (Cho phép xem, không cho thử)</option>
                                             <option value="N">Không (Cho xem & thử hoặc cấm xem)</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Cho phép giao một phần</label>
-                                        <select id="delivery-def-partial" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
+                                        <select id="delivery-def-partial" aria-label="Giao hàng một phần" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white">
                                             <option value="Y">Cho phép giao một phần</option>
                                             <option value="N">Không cho phép</option>
                                         </select>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Yêu cầu thu phí trả hàng</label>
-                                        <select id="delivery-def-rejection-enabled" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white" onchange="toggleRejectionFeeDisplay(this.value)">
+                                        <select id="delivery-def-rejection-enabled" aria-label="Thu phí hoàn khi khách không nhận" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white" onchange="toggleRejectionFeeDisplay(this.value)">
                                             <option value="N">Không (Không thu phí trả hàng)</option>
                                             <option value="Y">Có (Thu phí trả hàng từ khách từ chối)</option>
                                         </select>
                                     </div>
                                     <div id="delivery-def-rejection-amount-wrapper" class="hidden">
                                         <label class="block text-xs font-bold text-gray-600 mb-1">Số tiền phí trả hàng (đ)</label>
-                                        <input type="number" id="delivery-def-rejection-amount" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 15000">
+                                        <input type="number" id="delivery-def-rejection-amount" aria-label="Số tiền phí hoàn" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" placeholder="Ví dụ: 15000">
                                     </div>
                                 </div>
 
                                 <div>
                                     <label class="block text-xs font-bold text-gray-600 mb-1">Ghi chú giao hàng mặc định</label>
-                                    <textarea id="delivery-def-delivery-note" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm h-20" placeholder="Ví dụ: Gọi điện trước khi giao..."></textarea>
+                                    <textarea id="delivery-def-delivery-note" aria-label="Ghi chú giao hàng mặc định" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm h-20" placeholder="Ví dụ: Gọi điện trước khi giao..."></textarea>
                                 </div>
 
                                 <div class="flex justify-end gap-2 border-t pt-3">
@@ -636,9 +643,9 @@
                         <!-- Auto Fill Section -->
                         <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 mb-4 space-y-2">
                             <label class="block text-xs font-bold text-gray-500">TỰ ĐỘNG NHẬN DIỆN THÔNG TIN (Dán text chứa SĐT, địa chỉ)</label>
-                            <textarea id="delivery-cust-auto-input" class="w-full border border-gray-300 rounded-lg p-2 text-xs h-16" placeholder="Ví dụ: Nguyễn Văn A, 0987654321, 123 Đường ABC, Phường X, Quận Y, TP. HCM"></textarea>
+                            <textarea id="delivery-cust-auto-input" aria-label="Nhập nhanh thông tin địa chỉ khách hàng" class="w-full border border-gray-300 rounded-lg p-2 text-xs h-16" placeholder="Ví dụ: Nguyễn Văn A, 0987654321, 123 Đường ABC, Phường X, Quận Y, TP. HCM"></textarea>
                             <div class="flex justify-between items-center">
-                                <span id="delivery-edit-cust-status" class="text-[11px] text-gray-400"></span>
+                                <span id="delivery-edit-cust-status" class="text-xs text-gray-400"></span>
                                 <button type="button" onclick="autoFillDeliveryInlineForm()" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-slate-900 transition-all flex items-center gap-1">
                                     <span class="material-symbols-outlined text-xs">bolt</span>
                                     <span>Tự điền nhanh</span>
@@ -766,7 +773,7 @@
                                         <thead class="bg-white border-b text-xs text-gray-500">
                                             <tr>
                                                 <th class="p-3 text-center w-10">
-                                                    <input type="checkbox" id="customer-select-all" class="w-4 h-4 rounded border-gray-300 cursor-pointer" onchange="toggleSelectAllCustomers(this.checked)">
+                                                    <input type="checkbox" id="customer-select-all" aria-label="Chọn tất cả khách hàng" class="w-4 h-4 rounded border-gray-300 cursor-pointer" onchange="toggleSelectAllCustomers(this.checked)">
                                                 </th>
                                                 <th scope="col" class="p-3 text-left">TikTok</th>
                                                 <th scope="col" class="p-3 text-left">Tên</th>
@@ -794,8 +801,8 @@
                                 <!-- Nhập tự động -->
                                 <div class="border border-dashed border-gray-300 rounded-xl p-3 bg-gray-50 space-y-2">
                                     <label class="block text-xs font-bold text-gray-600">Nhập tự động</label>
-                                    <textarea id="customer-auto-input" rows="3" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm resize-none" placeholder="Dán thông tin địa chỉ và số điện thoại vào đây, hệ thống sẽ tự động điền vào các ô bên dưới."></textarea>
-                                    <p class="text-[11px] text-gray-400">Ví dụ: 0908888888, 12 Le Duan, Phuong Ben Nghe, Quan 1, TP Ho Chi Minh</p>
+                                    <textarea id="customer-auto-input" aria-label="Dán nhanh thông tin địa chỉ và số điện thoại khách hàng" rows="3" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm resize-none" placeholder="Dán thông tin địa chỉ và số điện thoại vào đây, hệ thống sẽ tự động điền vào các ô bên dưới."></textarea>
+                                    <p class="text-xs text-slate-600 dark:text-zinc-400">Ví dụ: 0908888888, 12 Le Duan, Phuong Ben Nghe, Quan 1, TP Ho Chi Minh</p>
                                     <button type="button" onclick="autoFillCustomerForm()" class="px-3 py-1.5 bg-white border border-red-400 text-red-600 rounded-lg text-xs font-bold hover:bg-red-50 transition-colors">Dán và nhập tự động</button>
                                 </div>
 
@@ -1263,7 +1270,7 @@
                                             <p data-i18n="backup.desc">Sao lưu và xuất dữ liệu hệ thống.</p>
                                         </div>
                                     </div>
-                                    <select id="backup-scope" class="settings-select">
+                                    <select id="backup-scope" aria-label="Phạm vi sao lưu dữ liệu" class="settings-select">
                                         <option value="mine" data-i18n="backup.mine">Dữ liệu tài khoản hiện tại</option>
                                         <option value="all" data-i18n="backup.all">Toàn bộ dữ liệu (Admin)</option>
                                     </select>
@@ -1325,7 +1332,7 @@
                 </div>
             </div>
             <div class="px-4 pt-3">
-                <input id="live-sessions-search" type="text" oninput="filterLiveSessions(this.value)" placeholder="Tìm theo tên phiên, @user hoặc ngày (YYYY-MM-DD)..." class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200">
+                <input id="live-sessions-search" type="text" aria-label="Tìm kiếm lịch sử phiên live" oninput="filterLiveSessions(this.value)" placeholder="Tìm theo tên phiên, @user hoặc ngày (YYYY-MM-DD)..." class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200">
             </div>
             <div id="live-sessions-list" class="overflow-y-auto p-4 space-y-2 flex-1"></div>
         </div>
